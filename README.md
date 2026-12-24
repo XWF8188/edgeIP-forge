@@ -140,11 +140,14 @@ EF_MODE=relay EF_LISTEN=20000 EF_TARGET=203.0.113.10 EF_TARGET_PORT=443 EF_PROTO
 在部分网络会被重置或打不开，这是网络问题，不是脚本坏了。
 Mac / Linux 版命令用 python3 内置 urllib 顺序试三镜像、失败自动换下一个；
 Windows 版用 curl.exe 串联兜底；中转部署命令在入口机上下载 `relay.sh`
-同样带三镜像兜底。a-Shell mini 手机版例外：一条命令里串联多个 curl
+同样带三镜像兜底。a-Shell mini 手机版例外：串联多个 curl
 会弹「Only one curl command at a time」，python urllib 下载又实测容易
-超时，所以手机版每条命令只有一个 curl、只用一个镜像（默认 jsDelivr），
-页面下方另给 raw / statically 两条完整备选命令，jsDelivr 不通时
-手动换一条复制。下载失败时命令会停下，**不会误跑目录里残留的旧版脚本**
+超时，而且它不解析 `&&`（整行会被当成一个 curl 命令）。所以手机版
+每段命令都是两行：第一行只有一个 curl、只用一个镜像（默认 jsDelivr）
+下载，第二行运行测速；整段两行一起复制粘贴，a-Shell 会逐行执行，
+不要拼成一行。页面下方另给 raw / statically 两段备选命令，jsDelivr
+不通时手动换一段复制。若第一行下载失败，先不要运行第二行，换备选
+重试，**避免误跑目录里残留的旧版脚本**
 （旧版缺新参数时会报 unrecognized arguments，先怀疑下载没更新，
 用 `py cf-best.py --version` / `python3 cf-best.py --version` 查版本）。
 
