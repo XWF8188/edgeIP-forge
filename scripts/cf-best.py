@@ -25,6 +25,9 @@ cf-best.py — edge-forge 测速脚本（Python 3 标准库，Windows/macOS/Linu
 版本：--version 查看（edge-forge cf-best x.y.z），报告头也带版本号，
 方便确认下载到的是不是最新版（下载失败误跑旧版时先查这个）。
 
+报告默认存到当前目录下自动创建的 cf-best-reports/ 文件夹；
+用 --output 指定路径时按指定路径存，父目录不存在会自动创建。
+
 """
 
 import argparse
@@ -42,7 +45,7 @@ import sys
 import time
 import urllib.request
 
-__version__ = "0.1.10"
+__version__ = "0.1.11"
 
 # ---------------------------------------------------------------------------
 # 基础数据
@@ -163,7 +166,7 @@ def expand_combos(ips, ports):
 def fetch_cf_ranges(timeout=5):
     """尝试从 CF 官网更新 IP 段，失败用内置列表。返回 (ranges, 来源说明)。"""
     try:
-        req = urllib.request.Request(CF_RANGES_URL, headers={"User-Agent": "cf-best/0.1.10"})
+        req = urllib.request.Request(CF_RANGES_URL, headers={"User-Agent": "cf-best/0.1.11"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             text = resp.read().decode("utf-8", "replace")
         ranges = []
@@ -220,7 +223,7 @@ def https_get_via_ip(ip, host, path, timeout=6.0, max_bytes=65536, port=443):
     raw = socket.create_connection((ip, port), timeout=timeout)
     try:
         with ctx.wrap_socket(raw, server_hostname=host) as tls:
-            req = ("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: cf-best/0.1.10\r\n"
+            req = ("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: cf-best/0.1.11\r\n"
                    "Accept: */*\r\nConnection: close\r\n\r\n" % (path, host))
             tls.sendall(req.encode("ascii"))
             chunks = []
@@ -284,7 +287,7 @@ def download_speed(ip, nbytes=5_000_000, timeout=10.0, port=443):
         with ctx.wrap_socket(raw, server_hostname=SPEED_HOST) as tls:
             tls.settimeout(timeout)
             req = ("GET /__down?bytes=%d HTTP/1.1\r\nHost: %s\r\n"
-                   "User-Agent: cf-best/0.1.10\r\nConnection: close\r\n\r\n"
+                   "User-Agent: cf-best/0.1.11\r\nConnection: close\r\n\r\n"
                    % (nbytes, SPEED_HOST))
             tls.sendall(req.encode("ascii"))
             header_done = False
@@ -700,6 +703,30 @@ DEFAULTS = {"sample": 600, "trace_limit": 120, "workers": 100,
 PHONE_DEFAULTS = {"sample": 240, "trace_limit": 60, "workers": 24,
                   "speed_bytes": 2_000_000, "ping_count": 6}
 
+# 默认报告目录：当前目录下的 cf-best-reports/，不存在时自动创建，
+# 历次 .md 报告集中放这里，不散落在运行目录里。
+REPORT_DIR = "cf-best-reports"
+
+
+def default_report_path(now=None):
+    """默认报告路径：cf-best-reports/cf-best-report-<时间>.md。"""
+    now = now or datetime.datetime.now()
+    return "%s/cf-best-report-%s.md" % (
+        REPORT_DIR, now.strftime("%Y%m%d-%H%M%S"))
+
+
+def prepare_output_path(output="", now=None):
+    """定报告路径并建好父目录，返回路径。
+
+    未指定 --output 时用默认路径（cf-best-reports/ 下）；
+    指定了就尊重用户路径。父目录不存在则创建（含多级）。
+    """
+    out_path = output or default_report_path(now)
+    parent = os.path.dirname(out_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    return out_path
+
 
 def parse_args(argv=None):
     """解析参数并填默认值（--phone 时用手机版默认值）。可被单元测试直接调用。"""
@@ -735,7 +762,8 @@ def parse_args(argv=None):
                         "减小测速体积，防发热和被运营商限速，报告更紧凑")
     p.add_argument("--seed", type=int, default=None, help="随机种子（复现抽样用，一般不用填）")
     p.add_argument("--output", default="",
-                   help="报告文件路径（默认 cf-best-report-<时间>.md）")
+                   help="报告文件路径（默认存到当前目录 cf-best-reports/ 文件夹，"
+                        "不存在自动创建；指定路径的父目录不存在也会自动创建）")
     args = p.parse_args(argv)
 
     try:
@@ -777,10 +805,9 @@ def main(argv=None):
               "请关掉 Surge 等代理再测。"
               % (args.workers, args.sample, len(args.ports)))
 
+    now = datetime.datetime.now()
     if args.dmit:
         report = run_dmit(args)
-        default_output = "cf-best-report-%s.md" % datetime.datetime.now().strftime(
-            "%Y%m%d-%H%M%S")
     else:
         if not args.domain:
             print("错误：CF 优选模式需要 --domain 隧道域名"
@@ -792,12 +819,11 @@ def main(argv=None):
         report = build_report(results, args.regions, args.keep, args.isp,
                               args.domain, notes, now=now,
                               compact=args.phone, ports=args.ports)
-        default_output = "cf-best-report-%s.md" % now.strftime("%Y%m%d-%H%M%S")
 
     print()
     print(report)
-    out_path = args.output or default_output
     try:
+        out_path = prepare_output_path(args.output, now=now)
         with open(out_path, "w", encoding="utf-8") as f:
             f.write(report)
         print("报告已存：%s" % out_path)

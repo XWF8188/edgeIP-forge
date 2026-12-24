@@ -312,7 +312,9 @@
           不是 SSH 到服务器。Windows 打开 <strong>PowerShell</strong> 粘贴 Windows 版，
           <strong>不要用 cmd</strong>；Mac / Linux 用终端粘贴对应版。
           Windows 版用 <code>curl.exe</code> 下载、<code>py</code> 启动 Python；
-          没装 Python 的先到 python.org 装，安装时勾上 Add python.exe to PATH。</p>
+          没装 Python 的先到 python.org 装，安装时勾上 Add python.exe to PATH。
+          报告默认存到当前目录下自动创建的 <code>cf-best-reports/</code> 文件夹
+          （文件名 <code>cf-best-report-时间.md</code>，终端最后一行会打印路径）。</p>
         <div class="notice"><strong>下载说明：</strong>主命令只从 edge.weibreeze.com
           下载脚本，所以短。主地址下载失败（连接被重置、超时是网络问题，
           不是脚本坏了）时，改复制下面任意一条备选命令（jsDelivr / GitHub raw /
@@ -438,7 +440,8 @@
           a-Shell 会逐行执行。不要拼成一行，也不要用 <code>&amp;&amp;</code> 连接，
           a-Shell mini 不解析 <code>&amp;&amp;</code>）。</li>
         <li>等它跑完，报告直接显示在终端里，也会存成
-          <code>cf-best-report-时间.md</code> 文件。</li>
+          <code>cf-best-report-时间.md</code> 文件，在 a-Shell 的
+          Documents 里自动创建的 <code>cf-best-reports/</code> 文件夹中。</li>
       </ol>
       <p class="cmd-label">a-Shell mini（edge.weibreeze.com）</p>
       <pre><code id="phone-cmd"></code></pre>
@@ -503,7 +506,8 @@
     <h3>① 想买 DMIT？先测速选机房（可选）</h3>
     <p>在本地电脑（你家里/办公室的 PC 或 Mac，不是 VPS）运行下面这条，脚本会测 DMIT 东京 / 香港 / 洛杉矶三个机房测试 IP
       在你当前网络下的延迟，帮你决定买哪个机房。运营商标签和模块一共用
-      （当前：<strong id="dmit-isp-label">电信</strong>），电信、联通、移动分别在各自网络下测。</p>
+      （当前：<strong id="dmit-isp-label">电信</strong>），电信、联通、移动分别在各自网络下测。
+      报告同样存到当前目录自动创建的 <code>cf-best-reports/</code> 文件夹。</p>
     <p class="cmd-label">Windows PowerShell</p>
     <pre><code id="dmit-speed-cmd-win"></code></pre>
     <div class="actions">

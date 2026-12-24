@@ -400,6 +400,47 @@ class TestVersion(unittest.TestCase):
         self.assertIn("- 脚本版本：edge-forge cf-best %s" % cf.__version__, md)
 
 
+class TestReportOutputPath(unittest.TestCase):
+    """报告默认存 cf-best-reports/（自动创建）；--output 尊重用户路径。"""
+
+    def test_default_path_in_reports_dir(self):
+        import datetime
+        now = datetime.datetime(2026, 12, 24, 15, 5, 23)
+        self.assertEqual(
+            cf.default_report_path(now),
+            "cf-best-reports/cf-best-report-20261224-150523.md")
+
+    def test_prepare_creates_default_dir(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            old = os.getcwd()
+            os.chdir(td)
+            try:
+                path = cf.prepare_output_path()
+                self.assertTrue(path.startswith("cf-best-reports/"))
+                self.assertTrue(os.path.isdir("cf-best-reports"))
+                # 再跑一次目录已存在不报错
+                self.assertTrue(
+                    cf.prepare_output_path().startswith("cf-best-reports/"))
+            finally:
+                os.chdir(old)
+
+    def test_explicit_output_respected_and_parent_created(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            target = os.path.join(td, "my", "nested", "report.md")
+            self.assertEqual(cf.prepare_output_path(target), target)
+            self.assertTrue(os.path.isdir(os.path.dirname(target)))
+            # 显式指定当前目录文件名时不建 cf-best-reports
+            old = os.getcwd()
+            os.chdir(td)
+            try:
+                self.assertEqual(cf.prepare_output_path("here.md"), "here.md")
+                self.assertFalse(os.path.exists("cf-best-reports"))
+            finally:
+                os.chdir(old)
+
+
 class TestDocsCopiesInSync(unittest.TestCase):
     """docs/ 是 Pages 站点根，edge.weibreeze.com/cf-best.py 与 /relay.sh
     直接供 docs/ 下副本原文；副本必须与 scripts/ 原件逐字节一致，防漂移。"""

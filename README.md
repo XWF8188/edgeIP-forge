@@ -95,6 +95,11 @@ edge-forge/
    镜像，见下「脚本下载镜像」）。Windows 版下载失败时先别继续跑，换备选重试，
    避免误跑旧版脚本。
    下载后可用 `py cf-best.py --version` 确认版本（报告头也带版本号）。
+   报告默认存到当前目录下自动创建的 `cf-best-reports/` 文件夹
+   （CF 优选和 DMIT 测速都存这里，文件名 `cf-best-report-<时间>.md`，
+   终端最后一行会打印完整相对路径）；想存别处加 `--output 路径`，
+   父目录不存在会自动创建。手机 a-Shell 版同理，报告在
+   Documents 的 `cf-best-reports/` 文件夹里。
 
    默认六个 HTTPS 端口全测；想测快点加 `--ports 443` 只测 443，
    或 `--ports 443,8443` 只测这两个。生成器页面模块一也有端口多选，
