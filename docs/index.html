@@ -202,9 +202,7 @@
   <div class="hero">
     <p class="eyebrow"><span class="pulse"></span>CF BEST IP + RELAY / REVERSE GENERATOR</p>
     <h1>优选 IP，<em>按地区</em><br>一次测清。</h1>
-    <p class="tagline">在本地电脑上扫 Cloudflare 官方 IP 段，按机房地区分组排名，日本优先；
-      手机关代理也能测（网页一键近似版 / a-Shell mini 脚本完整版）。
-      另含任意 VPS 中转、自建 CF 反代和 DMIT 机房测速。填参数，复制一条本地命令回车就行。</p>
+    <p class="tagline">填参数，复制命令运行即可。含 CF 优选、中转 / 自建反代、DMIT 测速。</p>
     <div class="stats">
       <div><strong>8</strong><span>优选地区</span></div>
       <div><strong>日本优先</strong><span>默认置顶</span></div>
@@ -219,19 +217,16 @@
 <section id="module-cf">
   <div class="module-head">
     <h2>模块一 · CF 多地区优选</h2>
-    
+
   </div>
-  <p class="lead">给 Cloudflare Tunnel 节点（XHTTP / WS）找快的入口 IP：脚本在你本地电脑上
-    扫 CF 官方 IP 段，查每个 IP 实际落到哪个机房，按地区分组测延迟和速度，
-    每地区保留延迟最低的几行（一行一个 IP:端口），输出优选 IP 名单，你把现有节点行的地址换成优选 IP 即可。</p>
+  <p class="lead">给隧道节点找快的入口 IP，测完把节点地址换成优选 IP 即可。</p>
   <div class="layout">
     <div class="card">
       <form id="form-cf" autocomplete="off">
         <div class="row">
           <div class="field"><label for="cf-domain">隧道域名 <span class="req">必填</span></label>
             <input id="cf-domain" placeholder="node.example.com">
-            <p class="hint">你的 Cloudflare Tunnel 绑定的主机名。优选后节点地址填 IP，
-              SNI / Host 还是填这个域名，所以域名必须填对。</p></div>
+            <p class="hint">隧道绑定的域名，SNI / Host 保持填它。</p></div>
           <div class="field"><label for="cf-isp">运营商标签</label>
             <select id="cf-isp">
               <option value="telecom" selected>电信</option>
@@ -239,7 +234,7 @@
               <option value="mobile">移动</option>
               <option value="other">其它（广电/专线/海外等）</option>
             </select>
-            <p class="hint">选你当前线路的运营商，写进报告方便区分。</p></div>
+            <p class="hint">选当前线路的运营商。</p></div>
         </div>
         <fieldset>
           <legend>勾选地区</legend>
@@ -261,8 +256,7 @@
             <label class="region"><input type="checkbox" name="cf-region" value="us" checked>
               美国 <code>us</code></label>
           </div>
-          <p class="hint">地区指 IP 实际落到的 CF 机房位置，由运营商路由决定，
-            某个地区在你网络下可能一个落点都没有，脚本会如实报告，不会拿别的地区凑数。</p>
+          <p class="hint">某地区可能无落点，属正常。</p>
         </fieldset>
         <fieldset>
           <legend>测速端口（可多选）</legend>
@@ -280,17 +274,11 @@
             <label class="region"><input type="checkbox" name="cf-port" value="8443" checked>
               8443</label>
           </div>
-          <p class="hint">这六个是 Cloudflare 支持的 HTTPS 端口。同一 IP 不同端口，
-            在运营商处的封锁 / 限速可能不同，443 被限速时换个端口可能就快了。
-            <strong>默认六个全勾全测</strong>（电脑版抽样 600×6=3600 个组合；
-            手机脚本版自动下调抽样防发热）。想测快点就取消勾选只留 443；
-            报告排名带 IP:端口，节点行端口填测出的那个，SNI 不变。
-            地区全开、运营商电信、保留 3 行、端口全测都是脚本默认值，
-            命令里自动省略，只剩域名一项。</p>
+          <p class="hint">默认六个全测；想快点只留 443。节点端口填测出的那个。</p>
         </fieldset>
         <div class="field keep-field"><label for="cf-keep">每地区保留行数</label>
             <input id="cf-keep" type="number" value="3" min="1" max="20">
-            <p class="hint">每地区留延迟最低的几行，一行一个 IP:端口（同 IP 不同端口各占一行）。留 3 行够轮换。</p></div>
+            <p class="hint">一行一个 IP:端口。</p></div>
       </form>
     </div>
     <aside class="side" aria-label="模块一生成的命令">
@@ -308,22 +296,10 @@
           <button class="btn" id="copy-cf" type="button">复制 Mac / Linux 版</button>
           <span class="muted" id="copied-cf" hidden>已复制，去本地电脑的终端粘贴回车。</span>
         </div>
-        <p class="hint">在本地电脑（你家里/办公室的 PC 或 Mac，不是 VPS）运行，
-          不是 SSH 到服务器。Windows 打开 <strong>PowerShell</strong> 粘贴 Windows 版，
-          <strong>不要用 cmd</strong>；Mac / Linux 用终端粘贴对应版。
-          Windows 版用 <code>curl.exe</code> 下载、<code>py</code> 启动 Python；
-          没装 Python 的先到 python.org 装，安装时勾上 Add python.exe to PATH。
-          报告默认存到当前目录下自动创建的 <code>cf-best-reports/</code> 文件夹
-          （文件名 <code>cf-best-report-时间.md</code>，终端最后一行会打印路径）。</p>
-        <div class="notice"><strong>下载说明：</strong>主命令只从 edge.weibreeze.com
-          下载脚本，所以短。主地址下载失败（连接被重置、超时是网络问题，
-          不是脚本坏了）时，改复制下面任意一条备选命令（jsDelivr / GitHub raw /
-          statically 镜像，内容一致）。Windows 版下载失败时先别让它继续跑，
-          换备选重试，避免误跑目录里残留的旧版脚本。下载后想确认版本：
-          Windows <code>py cf-best.py --version</code>、
-          Mac / Linux <code>python3 cf-best.py --version</code>。</div>
+        <p class="hint">本地电脑运行（Windows 用 PowerShell，不要用 cmd）。没装 Python 先到 python.org 装，勾上 Add python.exe to PATH。报告存到 <code>cf-best-reports/</code> 文件夹。</p>
+        <div class="notice">下载失败就换下方备选命令重试。</div>
         <details class="alt"><summary>主地址不通？展开备选命令（jsDelivr / raw / statically）</summary>
-        <p class="hint">每条都是完整短命令，单独复制即可：</p>
+
         <p class="cmd-label">备选一 · Windows PowerShell（jsDelivr 镜像）</p>
         <pre><code id="cf-cmd-win-jsdelivr"></code></pre>
         <div class="actions">
@@ -368,14 +344,8 @@
   <div class="phone-grid">
     <div class="card">
       <h3>手机一键测速（近似版）</h3>
-      <p><strong>先关掉 Surge 等代理</strong>，再点开始。浏览器会对抽样的 CF 官方 IP
-        逐个发连接请求计时（每个测 2 次取快的那次），排出连接最快的几个。</p>
-      <div class="notice"><strong>先说清限制：</strong>这是近似连接耗时——连的是 IP 本身，
-        证书对不上会报错，但报错前花的时间就是连接+TLS 尝试的耗时，照样能比快慢。
-        浏览器读不到落点机房、测不了下载速度、<strong>分不了地区</strong>（不知道落日本还是香港）：
-        网页跨域读不到 Cloudflare 的落点信息（CORS 限制），直连 IP 又有证书对不上的问题，
-        所以结果表「地区」只能写未知；IP 归属地也不等于实际落点机房，不能拿来冒充地区。
-        随手筛一批快 IP 够用；要按地区分组的准结果，用右边脚本版或电脑版，脚本版能查地区。</div>
+      <p><strong>先关掉 Surge 等代理</strong>，再点开始。</p>
+      <div class="notice">近似耗时，分不了地区；要准结果用脚本版。</div>
       <fieldset style="margin-top:.8rem">
         <legend>测速端口（可多选）</legend>
         <div class="regions">
@@ -392,14 +362,12 @@
           <label class="region"><input type="checkbox" name="phone-port" value="8443">
             8443</label>
         </div>
-        <p class="hint">CF 的六个 HTTPS 端口，不同端口在运营商处封锁 / 限速可能不同。
-          选多个端口时抽样 IP 数会自动按端口数下调，总耗时不至于翻倍；
-          结果表显示实际 IP:端口。</p>
+        <p class="hint">默认只测 443。</p>
       </fieldset>
       <div class="row">
         <div class="field"><label for="phone-sample">抽样个数</label>
           <input id="phone-sample" type="number" value="200" min="50" max="500">
-          <p class="hint">默认 200。抽越多越可能撞到快 IP，也越费时费流量。</p></div>
+          <p class="hint">默认 200。</p></div>
         <div class="field"><label for="phone-top">显示前几个</label>
           <input id="phone-top" type="number" value="10" min="3" max="30">
           <p class="hint">结果表保留连接耗时最低的几个。</p></div>
@@ -420,28 +388,17 @@
           <button class="btn" id="copy-phone-ips" type="button">一键复制 IP 名单</button>
           <span class="muted" id="copied-phone-ips" hidden>已复制，一行一个 IP:端口。</span>
         </div>
-        <p class="hint">名单带测出的端口。往 Surge 节点行里填时
-          <strong>地址填 IP、端口填测出的那个（冒号后），分开填</strong>，
-          不要把 IP:端口整串填进地址栏；
-          SNI / Host 保持隧道域名。逐个试，实际用着最稳的留下。晚高峰再测一轮更准。
-          这份结果只代表手机当前这条线路（上方运营商标签）。</p>
+        <p class="hint">地址填 IP、端口填冒号后的，分开填；SNI / Host 保持隧道域名。</p>
       </div>
     </div>
 
     <div class="card">
       <h3>手机脚本版（完整版，a-Shell mini）</h3>
-      <p>和电脑版同一个脚本，落点地区分组、下载测速全有。手机模式已自动降并发、
-        减抽样，防发热和被运营商限速。</p>
+      <p>和电脑版一样，分地区、有下载测速。</p>
       <ol class="mini-steps">
-        <li>App Store 装 <strong>a-Shell mini</strong>（免费的终端 App，mini 版体积小）。</li>
-        <li><strong>关掉 Surge 等代理</strong>，打开 a-Shell mini。</li>
-        <li>复制下面这段两行命令，整段一起粘贴到 a-Shell mini（参数跟上面表单走，
-          默认值自动省略、通常只剩域名；第一行只有一条 curl、从 edge.weibreeze.com 下载，第二行运行测速，
-          a-Shell 会逐行执行。不要拼成一行，也不要用 <code>&amp;&amp;</code> 连接，
-          a-Shell mini 不解析 <code>&amp;&amp;</code>）。</li>
-        <li>等它跑完，报告直接显示在终端里，也会存成
-          <code>cf-best-report-时间.md</code> 文件，在 a-Shell 的
-          Documents 里自动创建的 <code>cf-best-reports/</code> 文件夹中。</li>
+        <li>装 <strong>a-Shell mini</strong>，关掉代理。</li>
+        <li>复制下面两行命令，整段粘贴运行，不要拼成一行。</li>
+        <li>报告在 Documents 的 <code>cf-best-reports/</code> 文件夹。</li>
       </ol>
       <p class="cmd-label">a-Shell mini（edge.weibreeze.com）</p>
       <pre><code id="phone-cmd"></code></pre>
@@ -450,7 +407,7 @@
         <span class="muted" id="copied-phone-cmd" hidden>已复制，整段两行一起粘贴到 a-Shell mini。</span>
       </div>
       <details class="alt"><summary>下载失败？展开备选命令（jsDelivr / raw / statically）</summary>
-      <p class="hint">每段都是两行、只有一个 curl，整段两行一起粘贴即可，不要拼成一行，也不要和上面的命令拼在一起：</p>
+
       <p class="cmd-label">备选一 · a-Shell mini（jsDelivr 镜像）</p>
       <pre><code id="phone-cmd-jsdelivr"></code></pre>
       <div class="actions">
@@ -476,14 +433,7 @@
         <button class="btn" id="copy-phone-cmd-win" type="button">复制 Windows 版</button>
         <span class="muted" id="copied-phone-cmd-win" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
       </div>
-      <p class="hint">a-Shell 版每段命令都是两行：第一行只有一个 curl 下载（默认 edge.weibreeze.com，
-        不通再手动换备选一 jsDelivr、备选二 raw 或备选三 statically），第二行运行测速。
-        整段两行一起复制粘贴，a-Shell 会逐行执行；不要拼成一行，
-        也不要用 <code>&amp;&amp;</code> 连接（a-Shell mini 不解析它，会把整行当成 curl 参数）。
-        若第一行下载失败，先不要运行第二行，换一段备选命令重试，避免误跑旧脚本。
-        电脑版主命令同样只用 edge.weibreeze.com 一个地址，镜像在各命令区下方作备选。
-        测速耗流量、手机会发热，插着电、连 WiFi 测更好；晚高峰测最准。
-        手机脚本版测的是手机当前线路，运营商标签选当前线路那家。</p>
+      <p class="hint">下载失败换备选重试。插电、连 WiFi、晚高峰测更准。</p>
     </div>
   </div>
 
@@ -495,19 +445,11 @@
     <h2>模块二 · 中转 / 自建反代</h2>
     <span class="badge">任意 VPS 都能当入口</span>
   </div>
-  <p class="lead">任何 VPS 都能当入口机，不必是 DMIT：日本 / 韩国 / 荷兰小鸡、RN，
-    哪台离你近、线路好就用哪台。两种用法：<strong>中转</strong>把流量转发到你现有的
-    节点服务器；<strong>自建反代</strong>把流量转发到 Cloudflare，链路是
-    手机 → 你的入口机 → Cloudflare → 隧道 → 落地 VPS，和网上公开反代 IP 效果相同，
-    区别是机器是自己的，不怕别人停服。DMIT 只是线路好的选择，没买也能用现有机器；
-    想买 DMIT 的话先测速选机房。</p>
+  <p class="lead">任意 VPS 都能当入口机。中转转给现有节点，反代转给 Cloudflare。</p>
 
   <div class="card">
     <h3>① 想买 DMIT？先测速选机房（可选）</h3>
-    <p>在本地电脑（你家里/办公室的 PC 或 Mac，不是 VPS）运行下面这条，脚本会测 DMIT 东京 / 香港 / 洛杉矶三个机房测试 IP
-      在你当前网络下的延迟，帮你决定买哪个机房。运营商标签和模块一共用
-      （当前：<strong id="dmit-isp-label">电信</strong>），电信、联通、移动分别在各自网络下测。
-      报告同样存到当前目录自动创建的 <code>cf-best-reports/</code> 文件夹。</p>
+    <p>本地电脑运行，测东京 / 香港 / 洛杉矶延迟。运营商标签：<strong id="dmit-isp-label">电信</strong>。报告存到 <code>cf-best-reports/</code>。</p>
     <p class="cmd-label">Windows PowerShell</p>
     <pre><code id="dmit-speed-cmd-win"></code></pre>
     <div class="actions">
@@ -521,8 +463,7 @@
       <span class="muted" id="copied-dmit-speed" hidden>已复制，去本地电脑的终端粘贴回车。</span>
     </div>
     <details class="alt"><summary>主地址不通？展开备选命令（jsDelivr / raw / statically）</summary>
-    <p class="hint">每条完整短命令、单独复制；Windows 版下载失败先别继续跑，
-      换备选重试，避免误跑旧版脚本。</p>
+
     <p class="cmd-label">备选一 · Windows PowerShell（jsDelivr 镜像）</p>
     <pre><code id="dmit-speed-cmd-win-jsdelivr"></code></pre>
     <div class="actions">
@@ -565,65 +506,57 @@
   <div class="layout">
     <div class="card">
       <h3>② 部署：中转 / 自建反代</h3>
-      <p class="lead" style="margin-bottom:.8rem">在入口机上开一个监听端口，把进来的流量
-        原样转发出去。客户端改连入口机的 IP + 监听端口，其余参数不变。
-        两种模式可装在同一台机器上共存（监听端口别撞）。</p>
+      <p class="lead" style="margin-bottom:.8rem">客户端改连入口机 IP + 监听端口，其余不变。</p>
       <form id="form-relay" autocomplete="off">
         <div class="field"><label for="deploy-kind">模式</label>
           <select id="deploy-kind">
             <option value="reverse" selected>反代到 Cloudflare（隧道节点 XHTTP / WS 用）</option>
             <option value="relay">中转到节点（直连节点用）</option>
           </select>
-          <p class="hint">反代：入口机把流量转给 Cloudflare 边缘，再进你的隧道；
-            中转：入口机把流量直接转给现有节点服务器。</p></div>
+          </div>
         <div class="row">
           <div class="field"><label for="relay-ip">入口服务器 IP <span class="req">必填</span></label>
             <input id="relay-ip" placeholder="203.0.113.10">
-            <p class="hint">你自己的任意一台 VPS / NAT 小鸡公网 IP（日本、韩国、RN 都行）。
-              命令用 root 登录它。</p></div>
+            <p class="hint">入口机公网 IP，root 登录。</p></div>
           <div class="field"><label for="relay-ssh-port">SSH 端口</label>
             <input id="relay-ssh-port" type="number" value="22" min="1" max="65535">
-            <p class="hint">入口机的 SSH 端口，默认 22；NAT 小鸡填商家映射的 SSH 端口。</p></div>
+            <p class="hint">默认 22；NAT 机填映射端口。</p></div>
         </div>
         <div id="fields-reverse">
           <div class="row">
             <div class="field"><label for="reverse-listen">监听端口</label>
               <input id="reverse-listen" type="number" value="443" min="1" max="65535">
-              <p class="hint">入口机对外开的端口，客户端连这个，默认 443。
-                NAT 小鸡必须填商家映射端口（443 多半用不了），并确认防火墙放行。</p></div>
+              <p class="hint">默认 443；NAT 机填映射端口，防火墙放行。</p></div>
             <div class="field"><label for="reverse-target-port">目标端口</label>
               <input id="reverse-target-port" type="number" value="443" min="1" max="65535">
-              <p class="hint">Cloudflare 边缘端口，默认 443，一般不用改。</p></div>
+              <p class="hint">默认 443，不用改。</p></div>
           </div>
           <div class="field"><label for="reverse-target">目标 CF IP 或域名 <span class="req">必填</span></label>
             <input id="reverse-target" placeholder="104.16.x.x（模块一测出的优选 IP）">
-            <p class="hint">流量转给哪个 Cloudflare 入口：填模块一测出的优选 IP 最好，
-              也可以填域名。SNI / Host 仍是你的隧道域名，CF 靠它找到隧道。</p></div>
+            <p class="hint">填模块一测出的优选 IP。</p></div>
         </div>
         <div id="fields-relay" hidden>
           <div class="row">
             <div class="field"><label for="relay-listen">监听端口</label>
               <input id="relay-listen" type="number" value="8443" min="1" max="65535">
-              <p class="hint">入口机对外开的端口，客户端连这个。选没被占用的；
-                NAT 小鸡必须填商家映射端口，并确认防火墙放行。</p></div>
+              <p class="hint">选没被占用的；NAT 机填映射端口，防火墙放行。</p></div>
             <div class="field"><label for="relay-target-port">目标端口</label>
               <input id="relay-target-port" type="number" value="443" min="1" max="65535">
-              <p class="hint">目标服务器上节点实际监听的端口。</p></div>
+              </div>
           </div>
           <div class="field"><label for="relay-target">目标地址</label>
             <input id="relay-target" placeholder="目标服务器 IP 或域名">
-            <p class="hint">流量最终要去的地方：你现有节点服务器的 IP 或域名。</p></div>
+            <p class="hint">现有节点服务器 IP 或域名。</p></div>
           <div class="field"><label for="relay-mode">转发协议</label>
             <select id="relay-mode">
               <option value="tcp" selected>TCP（VLESS / AnyTLS 等 TCP 节点）</option>
               <option value="udp">UDP（MASQUE / Hysteria2 / TUIC 等 UDP 节点）</option>
               <option value="both">双开（TCP + UDP 同端口都转）</option>
             </select>
-            <p class="hint">按你节点走的协议选；拿不准就双开，两个都转不冲突。</p></div>
+            <p class="hint">拿不准就双开。</p></div>
         </div>
       </form>
-      <div class="notice"><strong>密码不进命令：</strong>SSH 密码 / 密钥不写进生成的命令，
-        连接时终端会自己问，你当场输入。命令里只有端口、目标地址这类非敏感参数。</div>
+      <div class="notice">SSH 密码不进命令，运行时当场输入。</div>
     </div>
     <aside class="side" aria-label="模块二生成的命令">
       <div class="card">
@@ -640,17 +573,11 @@
           <button class="btn" id="copy-relay" type="button">复制 Mac / Linux 版</button>
           <span class="muted" id="copied-relay" hidden>已复制，去本地电脑的终端粘贴回车，按提示输 SSH 密码。</span>
         </div>
-        <p class="hint">在本地电脑粘贴运行（Windows 用 PowerShell，不要用 cmd），命令会 SSH 登录入口机部署。
-          入口机上只从 edge.weibreeze.com 下载部署脚本，所以命令短；
-          主地址不通时，把命令里的下载地址换成镜像再跑：
-          jsDelivr <code>https://cdn.jsdelivr.net/gh/XWF8188/edgeIP-forge@main/scripts/relay.sh</code>、
-          GitHub raw <code>https://raw.githubusercontent.com/XWF8188/edgeIP-forge/main/scripts/relay.sh</code>、
-          statically <code>https://cdn.statically.io/gh/XWF8188/edgeIP-forge/main/scripts/relay.sh</code>
-          （卸载命令同理）。</p>
+        <p class="hint">本地电脑运行（Windows 用 PowerShell）。下载失败把命令里的地址换成下方镜像：<br>jsDelivr <code>https://cdn.jsdelivr.net/gh/XWF8188/edgeIP-forge@main/scripts/relay.sh</code><br>raw <code>https://raw.githubusercontent.com/XWF8188/edgeIP-forge/main/scripts/relay.sh</code><br>statically <code>https://cdn.statically.io/gh/XWF8188/edgeIP-forge/main/scripts/relay.sh</code></p>
       </div>
       <div class="card">
         <h3>卸载（中转 + 反代全部）</h3>
-        <p>不用了就跑这条，只删本项目装的服务和文件，不碰机器上其他东西。</p>
+        <p>只删本项目装的服务和文件。</p>
         <p class="cmd-label">Windows PowerShell</p>
         <pre><code id="relay-uninstall-cmd-win"></code></pre>
         <div class="actions">
@@ -670,53 +597,18 @@
 
 <!-- ============ 大白话说明 ============ -->
 <section id="explain">
-  <h2>先看懂，再动手</h2>
+  <h2>注意</h2>
   <ol class="steps">
-    <li><strong>关代理测速。</strong>测优选和测 DMIT 之前，先把 Surge 等代理关掉，
-      不然测的是代理绕了一圈的速度，结果全废。</li>
-    <li><strong>晚高峰测。</strong>白天快的 IP 晚上可能堵。挑晚上 8–11 点测，
-      测出来的才是你真正用的时候的速度。</li>
-    <li><strong>定期重测。</strong>优选 IP 会失效、会变慢，过几周或感觉变卡时重跑一遍换新的。</li>
+    <li><strong>关代理测速</strong>，晚高峰（20–23 点）测最准。</li>
+    <li>优选 IP 必须是 CF 官方 IP；地址填优选 IP，SNI / Host 填隧道域名。</li>
+    <li>DMIT 的 IP 不能当优选 IP。</li>
+    <li>某地区无落点属正常；优选 IP 会失效，变卡就重测。</li>
+    <li>电信 / 联通 / 移动分开测、分开用。</li>
   </ol>
-  <div class="explain" style="margin-top:1rem">
-    <div class="card">
-      <h3>优选到底在优选什么</h3>
-      <ul>
-        <li>你的隧道域名在 Cloudflare 后面，CF 全球机房都能接这个域名。
-          域名解析给你的 IP 只是其中一个，未必是最快的那个入口。</li>
-        <li><strong>优选 IP 必须是 CF 官方 IP 段里的地址。</strong>只有 CF 自己的 IP
-          才认你的隧道域名；随便填一个快 IP 进去，对方根本不知道你的域名是谁。</li>
-        <li>用法：节点配置里<strong>地址填优选 IP，SNI / Host 填隧道域名</strong>。
-          CF 收到连接看 SNI 就知道该把流量交给哪个隧道，所以换 IP 不用改服务端任何东西。</li>
-        <li>手动替换示例（只改地址这一处，其余原样不动）：<br>
-          改前地址 <code>node.example.com</code> → 改后地址 <code>104.16.x.x</code>（优选 IP）；<br>
-          SNI / Host 改前改后都是 <code>node.example.com</code>。</li>
-        <li>源站（你的 VPS）在哪个国家不影响优选名单：四台机器的隧道共用同一份优选结果，
-          区别只是各自的隧道域名。</li>
-      </ul>
-    </div>
-    <div class="card">
-      <h3>几个容易踩的坑</h3>
-      <ul>
-        <li><strong>DMIT 的 IP 不能当优选 IP。</strong>它不是 CF 的 IP，填进节点地址
-          CF 不认。网上流传的 DMIT「优选 IP」其实是别人架在 DMIT 机器上的反代；
-          模块二可以让你在自己的机器上架同样的反代，入口完全在自己手里。</li>
-        <li><strong>任播落点由运营商决定。</strong>同一个 CF IP，电信可能落日本、
-          联通可能落美国。脚本按实际落点分组，所以某地区在你网络下可能没有落点，
-          这是正常现象，不是脚本坏了；换个运营商网络测结果可能完全不同。</li>
-        <li><strong>DMIT 只有东京 / 香港 / 洛杉矶三个机房</strong>（以官网在售为准），
-          没有韩国、荷兰这些选项，测速就是在这三个里挑。</li>
-        <li><strong>优选 IP 会失效。</strong>CF 会调整路由，今天最快的过段时间可能变慢甚至连不上，
-          所以每地区多留几个备用，变卡就重测换一批。</li>
-        <li>电信、联通、移动分开测、分开用：在电信网络测出的优选，拿到联通网络上可能很慢。</li>
-      </ul>
-    </div>
-  </div>
 </section>
 </main>
 <footer>
-  <p>edgeIP-forge · edge.weibreeze.com · 通用网络工具，请仅在你拥有或获授权管理的服务器上使用，
-    并遵守所在地区法律法规。</p>
+  <p>edgeIP-forge · edge.weibreeze.com</p>
 </footer>
 <script>
 "use strict";
