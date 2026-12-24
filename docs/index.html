@@ -235,10 +235,7 @@
               <option value="mobile">移动</option>
               <option value="other">其它（广电/专线/海外等）</option>
             </select>
-            <p class="hint"><strong>一台机器只能测当前线路</strong>，不能一次同时测三家：
-              电信、联通、移动要分别在各自网络跑（家里电信宽带测一份，联通 / 移动用
-              手机流量开热点给电脑再测），每次都会生成同名 .md + .json，
-              最后用下方合并命令归类。</p></div>
+            <p class="hint">选你当前线路的运营商，写进报告方便区分。</p></div>
         </div>
         <fieldset>
           <legend>勾选地区</legend>
@@ -380,8 +377,7 @@
           <strong>地址填 IP、端口填测出的那个（冒号后），分开填</strong>，
           不要把 IP:端口整串填进地址栏；
           SNI / Host 保持隧道域名。逐个试，实际用着最稳的留下。晚高峰再测一轮更准。
-          这份结果只代表手机当前这条线路（上方运营商标签）；换联通 / 移动流量要关代理重测，
-          网页版没有地区和 JSON，不能直接参与三家合并，要归类请用脚本版。</p>
+          这份结果只代表手机当前这条线路（上方运营商标签）。</p>
       </div>
     </div>
 
@@ -396,8 +392,7 @@
           命令用 python3 内置下载顺序试三个镜像，不用 curl，
           不会触发 a-Shell 的「Only one curl command at a time」限制）。</li>
         <li>等它跑完，报告直接显示在终端里，也会存成
-          <code>cf-best-report-时间.md</code> 和同名 <code>.json</code> 文件；
-          要和其它运营商合并时，把 .json 传回电脑。</li>
+          <code>cf-best-report-时间.md</code> 文件。</li>
       </ol>
       <p class="cmd-label">Mac / Linux / a-Shell</p>
       <pre><code id="phone-cmd"></code></pre>
@@ -415,47 +410,10 @@
         a-Shell / Mac / Linux 版用 python3 内置 urllib 下载、不用 curl 串联，
         三个镜像都失败会报错停下，不会误跑旧脚本。
         测速耗流量、手机会发热，插着电、连 WiFi 测更好；晚高峰测最准。
-        手机脚本版同样只测当前线路：家里 WiFi 是电信就标电信，关 WiFi 用联通 / 移动流量
-        就改对应标签再测，生成的 .json 可与电脑报告一起合并。</p>
+        手机脚本版测的是手机当前线路，运营商标签选当前线路那家。</p>
     </div>
   </div>
 
-  <div class="card" style="margin-top:1rem">
-    <h3>多运营商报告合并归类</h3>
-    <p>三家不能在同一条线路上一起测：先分别在电信、联通、移动网络下跑脚本，
-      每次都会生成 <code>cf-best-report-时间.md</code> 和同名 <code>.json</code>。
-      把三份 .json 放到同一个文件夹，填文件名（可改成你的实际文件名），
-      复制合并命令运行，就会生成 <code>cf-best-merged-时间.md</code>：
-      开头是地区 × 运营商最佳组合一览，后面按电信 / 联通 / 移动 / 其它分节，
-      日本置顶；缺哪家会明确写「未测」，同运营商多份自动取最新。</p>
-    <div class="row">
-      <div class="field"><label for="merge-telecom">电信 JSON 文件名</label>
-        <input id="merge-telecom" value="电信.json"></div>
-      <div class="field"><label for="merge-unicom">联通 JSON 文件名</label>
-        <input id="merge-unicom" value="联通.json"></div>
-    </div>
-    <div class="row">
-      <div class="field"><label for="merge-mobile">移动 JSON 文件名</label>
-        <input id="merge-mobile" value="移动.json">
-        <p class="hint">还没测的可以留空，合并报告里会写「未测」；
-          文件名也可以填 <code>cf-best-report-*.json</code> 这类通配，
-          由终端 / PowerShell 展开。</p></div>
-    </div>
-    <p class="cmd-label">Windows PowerShell</p>
-    <pre><code id="merge-cmd-win"></code></pre>
-    <div class="actions">
-      <button class="btn" id="copy-merge-win" type="button">复制 Windows 版</button>
-      <span class="muted" id="copied-merge-win" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
-    </div>
-    <p class="cmd-label">Mac / Linux</p>
-    <pre><code id="merge-cmd"></code></pre>
-    <div class="actions">
-      <button class="btn" id="copy-merge" type="button">复制 Mac / Linux 版</button>
-      <span class="muted" id="copied-merge" hidden>已复制，去本地电脑的终端粘贴回车。</span>
-    </div>
-    <p class="hint">在三份 .json 所在文件夹里运行。合并只是整理已有报告，不联网测速，
-      也不用关代理；命令同样带脚本下载三镜像兜底。</p>
-  </div>
 </section>
 
 <!-- ============ 模块二：中转 / 自建反代 ============ -->
@@ -966,27 +924,6 @@ function buildPhoneCommand(opts) {
   return cfDownloadAndRun(win, run);
 }
 
-/* 多运营商合并命令：三份 JSON 分别在各自网络测完后归类。
-   普通文件名单引号包裹；含 * ? 的通配不加引号，交给 shell / PowerShell 展开。
-   没填文件名时用占位示例，页面上可改。 */
-function cfMergeFileArg(win, value) {
-  var name = cfTrim(value);
-  if (/^[A-Za-z0-9._\-\u4e00-\u9fff]*[*?][A-Za-z0-9._\-\u4e00-\u9fff*?]*$/.test(name)) {
-    return name;
-  }
-  return cfQuoteFor(win, name);
-}
-function buildMergeCommand(opts) {
-  opts = opts || {};
-  var win = cfIsWindows(opts);
-  var files = Array.isArray(opts.files)
-    ? opts.files.map(cfTrim).filter(Boolean)
-    : cfTrim(opts.files).split(/\s+/).filter(Boolean);
-  if (!files.length) files = ["电信.json", "联通.json", "移动.json"];
-  var run = (win ? "py" : "python3") + " cf-best.py --merge "
-    + files.map(function (name) { return cfMergeFileArg(win, name); }).join(" ");
-  return cfDownloadAndRun(win, run);
-}
 
 var CFForge = {
   RAW_PY: CF_RAW_PY,
@@ -1011,7 +948,6 @@ var CFForge = {
   PHONE_REGION_UNKNOWN: CF_PHONE_REGION_UNKNOWN,
   clampInt: cfClampInt,
   buildPhoneCommand: buildPhoneCommand,
-  buildMergeCommand: buildMergeCommand,
   pythonDownloadCommand: cfPythonDownloadCommand
 };
 if (typeof window !== "undefined") window.CFForge = CFForge;
@@ -1132,17 +1068,8 @@ if (typeof document !== "undefined") {
       $("copied-relay-uninstall-win").hidden = true;
     }
 
-    function renderMerge() {
-      var files = [val("merge-telecom"), val("merge-unicom"), val("merge-mobile")]
-        .filter(Boolean);
-      $("merge-cmd").textContent = CFForge.buildMergeCommand({ files: files });
-      $("merge-cmd-win").textContent =
-        CFForge.buildMergeCommand({ files: files, platform: "windows" });
-      $("copied-merge").hidden = true;
-      $("copied-merge-win").hidden = true;
-    }
 
-    function render() { renderCf(); renderMerge(); renderRelay(); }
+    function render() { renderCf(); renderRelay(); }
 
     /* 一键复制：clipboard 失败时降级为选中文本，用户手动复制 */
     function bindCopy(btnId, codeId, doneId) {
@@ -1169,8 +1096,6 @@ if (typeof document !== "undefined") {
     bindCopy("copy-cf-win", "cf-cmd-win", "copied-cf-win");
     bindCopy("copy-phone-cmd", "phone-cmd", "copied-phone-cmd");
     bindCopy("copy-phone-cmd-win", "phone-cmd-win", "copied-phone-cmd-win");
-    bindCopy("copy-merge", "merge-cmd", "copied-merge");
-    bindCopy("copy-merge-win", "merge-cmd-win", "copied-merge-win");
     bindCopy("copy-dmit-speed", "dmit-speed-cmd", "copied-dmit-speed");
     bindCopy("copy-dmit-speed-win", "dmit-speed-cmd-win", "copied-dmit-speed-win");
     bindCopy("copy-relay", "relay-cmd", "copied-relay");
