@@ -164,6 +164,9 @@ EF_MODE=relay EF_LISTEN=20000 EF_TARGET=203.0.113.10 EF_TARGET_PORT=443 EF_PROTO
 GitHub raw → jsDelivr → statically（后两个是 GitHub 仓库文件的 CDN 镜像，
 内容与 raw 一致）。raw.githubusercontent.com 在部分网络会被重置或打不开，
 这是网络问题，不是脚本坏了；命令会自动换镜像，不用手动处理。
+a-Shell / Mac / Linux 版命令用 python3 内置 urllib 顺序试三镜像、不用
+curl 串联（a-Shell mini 不允许一条命令里串联多个 curl，会弹
+「Only one curl command at a time」）；Windows 版用 curl.exe 串联。
 中转部署命令在入口机上下载 `relay.sh` 同样带三镜像兜底。
 三个都失败时命令会明确报错停下，**不会误跑目录里残留的旧版脚本**
 （旧版缺新参数时会报 unrecognized arguments，先怀疑下载没更新，

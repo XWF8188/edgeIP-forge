@@ -392,7 +392,9 @@
       <ol class="mini-steps">
         <li>App Store 装 <strong>a-Shell mini</strong>（免费的终端 App，mini 版体积小）。</li>
         <li><strong>关掉 Surge 等代理</strong>，打开 a-Shell mini。</li>
-        <li>复制下面这条命令粘贴回车（域名、运营商、地区跟上面表单走）。</li>
+        <li>复制下面这条命令粘贴回车（域名、运营商、地区跟上面表单走；
+          命令用 python3 内置下载顺序试三个镜像，不用 curl，
+          不会触发 a-Shell 的「Only one curl command at a time」限制）。</li>
         <li>等它跑完，报告直接显示在终端里，也会存成
           <code>cf-best-report-时间.md</code> 和同名 <code>.json</code> 文件；
           要和其它运营商合并时，把 .json 传回电脑。</li>
@@ -409,7 +411,9 @@
         <button class="btn" id="copy-phone-cmd-win" type="button">复制 Windows 版</button>
         <span class="muted" id="copied-phone-cmd-win" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
       </div>
-      <p class="hint">命令下载脚本同样带三镜像兜底（raw 失败自动换 jsDelivr / statically）。
+      <p class="hint">命令下载脚本同样带三镜像兜底（raw 失败自动换 jsDelivr / statically）；
+        a-Shell / Mac / Linux 版用 python3 内置 urllib 下载、不用 curl 串联，
+        三个镜像都失败会报错停下，不会误跑旧脚本。
         测速耗流量、手机会发热，插着电、连 WiFi 测更好；晚高峰测最准。
         手机脚本版同样只测当前线路：家里 WiFi 是电信就标电信，关 WiFi 用联通 / 移动流量
         就改对应标签再测，生成的 .json 可与电脑报告一起合并。</p>
@@ -731,10 +735,43 @@ function cfPortsArg(opts, win) {
   return " --ports " + cfQuoteFor(win, ports.join(","));
 }
 
+/* Unix / a-Shell 下载 cf-best.py：只用 python3 内置 urllib 顺序试三镜像。
+   a-Shell mini 不允许一条命令里串联多个 curl（会弹 Only one curl command
+   at a time），所以手机版绝不能用 curl || curl；Mac/Linux 统一走这条，
+   不依赖系统有没有 curl，行为也一致。下载先写 .new、校验像脚本再原子替换，
+   三个镜像都失败时以非零状态退出，后面的 && 不执行，绝不误跑旧脚本。
+   外层 shell 单引号包住 -c 参数；Python 代码经 exec 的双引号字符串传，
+   代码内的双引号统一转义成 \"，换行写成 \n，整条命令保持一行可粘贴。 */
+function cfPythonDownloadCommand() {
+  var lines = [
+    "import os,sys,urllib.request",
+    "urls=[" + CF_PY_URLS.map(function (url) {
+      return JSON.stringify(url);
+    }).join(",") + "]",
+    "for u in urls:",
+    " try:",
+    '  req=urllib.request.Request(u,headers={"User-Agent":"edge-forge-downloader/0.1.4"})',
+    "  d=urllib.request.urlopen(req,timeout=10).read()",
+    '  if b"__version__" not in d: raise ValueError("unexpected content")',
+    '  f=open("cf-best.py.new","wb"); f.write(d); f.close()',
+    '  os.replace("cf-best.py.new","cf-best.py")',
+    '  print("downloaded:",u)',
+    "  break",
+    " except Exception as e:",
+    '  print("download failed:",u,e)',
+    "else:",
+    ' try: os.remove("cf-best.py.new")',
+    " except OSError: pass",
+    ' sys.exit("script download failed: all mirrors unreachable; old script not run")'
+  ];
+  var code = lines.join("\\n").replace(/"/g, '\\"');
+  return "python3 -c 'exec(\"" + code + "\")'";
+}
+
 /* 下载 cf-best.py 并运行 runCmd，三镜像依次兜底（raw 被重置时自动换）。
    Windows（PowerShell 5.1）：curl.exe + $LASTEXITCODE 判断串联；
    三个都失败就报错停下，绝不误跑目录里残留的旧版脚本。
-   Unix：|| 串联，下载全失败时 && 后面的运行命令不会执行。 */
+   Unix / a-Shell：python3 urllib 下载（见上），成功才 && 运行。 */
 function cfDownloadAndRun(win, runCmd) {
   if (win) {
     var tries = CF_PY_URLS.map(function (url, i) {
@@ -745,9 +782,7 @@ function cfDownloadAndRun(win, runCmd) {
       + "; if ($LASTEXITCODE -eq 0) { " + runCmd + " }"
       + " else { Write-Host '脚本下载失败：三个镜像都连不上，检查网络后重试（旧版脚本未运行）' }";
   }
-  return "(" + CF_PY_URLS.map(function (url) {
-    return "curl -fsSL --connect-timeout 10 " + url + " -o cf-best.py";
-  }).join(" || ") + ") && " + runCmd;
+  return cfPythonDownloadCommand() + " && " + runCmd;
 }
 
 /* 中转部署远程命令：服务器上下载 relay.sh 同样三镜像兜底。
@@ -976,7 +1011,8 @@ var CFForge = {
   PHONE_REGION_UNKNOWN: CF_PHONE_REGION_UNKNOWN,
   clampInt: cfClampInt,
   buildPhoneCommand: buildPhoneCommand,
-  buildMergeCommand: buildMergeCommand
+  buildMergeCommand: buildMergeCommand,
+  pythonDownloadCommand: cfPythonDownloadCommand
 };
 if (typeof window !== "undefined") window.CFForge = CFForge;
 if (typeof module !== "undefined" && module.exports) module.exports = CFForge;
