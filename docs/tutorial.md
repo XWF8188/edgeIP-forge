@@ -153,9 +153,11 @@ LAX / SJC = 美国西海岸）；
 2. 关掉 Surge 等代理，打开 a-Shell mini；
 3. 在生成器页面模块一填好隧道域名、运营商、地区，复制「手机脚本版」命令，
    粘贴到 a-Shell mini 回车（命令带 `--phone`，自动降并发、减抽样，
-   防发热和被运营商限速，报告也更紧凑；下载脚本用 python3 内置
-   urllib 顺序试三个镜像、不用 curl 串联，不会触发 a-Shell 的
-   「Only one curl command at a time」限制，三个镜像都失败会报错停下、
+   防发热和被运营商限速，报告也更紧凑；下载脚本只有一条 curl、
+   只用 jsDelivr 镜像，不串联多个 curl，不会触发 a-Shell 的
+   「Only one curl command at a time」限制；jsDelivr 下载失败时，
+   改复制页面下方的备选一（raw）或备选二（statically）完整命令，
+   每条单独粘贴回车，不要拼在一起；下载失败测速不会运行，
    不会误跑旧脚本）；
 4. 等它跑完：报告直接显示在终端里，按地区分组、日本置顶，
    同时存成 `cf-best-report-<时间>.md` 文件，
@@ -165,8 +167,8 @@ LAX / SJC = 美国西海岸）；
 插着电、连 WiFi 测更好；晚高峰（晚上 8–11 点）测最准；
 电信、联通、移动分开测（比如家里电信 WiFi 测一份、关 WiFi 用联通 /
 移动流量各测一份，标签别标错，别混用）。
-命令下载脚本同样带三镜像兜底（raw 失败自动换 jsDelivr / statically）；
-a-Shell / Mac / Linux 版用 python3 内置 urllib 下载、不用 curl 串联。
+a-Shell 版每条命令只有一个 curl（默认 jsDelivr，备选 raw / statically
+手动换）；Mac / Linux 版用 python3 内置 urllib 顺序试三镜像自动兜底。
 
 成功长什么样：终端出现按地区分组的排名表和一句用法提示，
 最后一行写报告存到了哪个文件。挑 IP 换节点行地址的方法和电脑版第 3 步一样。

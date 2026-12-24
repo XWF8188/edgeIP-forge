@@ -17,7 +17,7 @@
 
 set -eu
 
-EF_VERSION=0.1.4
+EF_VERSION=0.1.5
 ACTION=${ACTION:-install}
 # 新参数 EF_* 优先，旧参数名兼容
 EF_MODE=${EF_MODE:-relay}
@@ -169,7 +169,7 @@ write_shortcode() {
 #   edge-forge            查看中转 / 反代部署信息
 #   edge-forge uninstall  卸载全部（只删本项目文件/服务）
 set -eu
-EF_VERSION=0.1.4
+EF_VERSION=0.1.5
 BIN=/usr/local/bin/edge-forge-relay
 SHORTCODE=/usr/local/bin/edge-forge
 CONF_DIR=/etc/edge-forge

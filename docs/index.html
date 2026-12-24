@@ -389,16 +389,30 @@
         <li>App Store 装 <strong>a-Shell mini</strong>（免费的终端 App，mini 版体积小）。</li>
         <li><strong>关掉 Surge 等代理</strong>，打开 a-Shell mini。</li>
         <li>复制下面这条命令粘贴回车（域名、运营商、地区跟上面表单走；
-          命令用 python3 内置下载顺序试三个镜像，不用 curl，
+          命令只有一条 curl、只用 jsDelivr 镜像下载，不串联多个 curl，
           不会触发 a-Shell 的「Only one curl command at a time」限制）。</li>
         <li>等它跑完，报告直接显示在终端里，也会存成
           <code>cf-best-report-时间.md</code> 文件。</li>
       </ol>
-      <p class="cmd-label">Mac / Linux / a-Shell</p>
+      <p class="cmd-label">a-Shell mini（jsDelivr 镜像）</p>
       <pre><code id="phone-cmd"></code></pre>
       <div class="actions">
         <button class="btn" id="copy-phone-cmd" type="button">复制手机版命令</button>
         <span class="muted" id="copied-phone-cmd" hidden>已复制，去 a-Shell mini 粘贴回车。</span>
+      </div>
+      <p class="hint">jsDelivr 下载失败时，改复制下面任意一条备选命令（每条都是
+        完整命令、只有一个 curl，单独粘贴回车即可，不要和上面的命令拼在一起）：</p>
+      <p class="cmd-label">备选一 · a-Shell mini（GitHub raw 镜像）</p>
+      <pre><code id="phone-cmd-raw"></code></pre>
+      <div class="actions">
+        <button class="btn" id="copy-phone-cmd-raw" type="button">复制备选一（raw）</button>
+        <span class="muted" id="copied-phone-cmd-raw" hidden>已复制，去 a-Shell mini 粘贴回车。</span>
+      </div>
+      <p class="cmd-label">备选二 · a-Shell mini（statically 镜像）</p>
+      <pre><code id="phone-cmd-statically"></code></pre>
+      <div class="actions">
+        <button class="btn" id="copy-phone-cmd-statically" type="button">复制备选二（statically）</button>
+        <span class="muted" id="copied-phone-cmd-statically" hidden>已复制，去 a-Shell mini 粘贴回车。</span>
       </div>
       <p class="cmd-label">Windows PowerShell（在电脑上跑手机模式时用）</p>
       <pre><code id="phone-cmd-win"></code></pre>
@@ -406,9 +420,11 @@
         <button class="btn" id="copy-phone-cmd-win" type="button">复制 Windows 版</button>
         <span class="muted" id="copied-phone-cmd-win" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
       </div>
-      <p class="hint">命令下载脚本同样带三镜像兜底（raw 失败自动换 jsDelivr / statically）；
-        a-Shell / Mac / Linux 版用 python3 内置 urllib 下载、不用 curl 串联，
-        三个镜像都失败会报错停下，不会误跑旧脚本。
+      <p class="hint">a-Shell 版每条命令只有一个 curl：默认 jsDelivr，
+        不通再手动换备选一（raw）或备选二（statically），下载失败时
+        <code>&amp;&amp;</code> 后面的测速不会运行，不会误跑旧脚本。
+        Mac / Linux 版（模块一等）仍用 python3 内置 urllib 顺序试三镜像；
+        Windows 版仍用 curl.exe 串联兜底。
         测速耗流量、手机会发热，插着电、连 WiFi 测更好；晚高峰测最准。
         手机脚本版测的是手机当前线路，运营商标签选当前线路那家。</p>
     </div>
@@ -632,7 +648,8 @@ function cfShellQuote(v) {
 function cfPsQuote(v) {
   return "'" + String(v).replace(/'/g, "''") + "'";
 }
-/* platform: "windows" = PowerShell 5.1 兼容版；其余按 Unix（Mac/Linux/a-Shell） */
+/* platform: "windows" = PowerShell 5.1 兼容版；"ashell" = a-Shell mini
+   手机版（单 curl，见 buildPhoneCommand）；其余按 Unix（Mac/Linux） */
 function cfIsWindows(opts) {
   return !!opts && cfTrim(opts.platform).toLowerCase() === "windows";
 }
@@ -693,13 +710,13 @@ function cfPortsArg(opts, win) {
   return " --ports " + cfQuoteFor(win, ports.join(","));
 }
 
-/* Unix / a-Shell 下载 cf-best.py：只用 python3 内置 urllib 顺序试三镜像。
-   a-Shell mini 不允许一条命令里串联多个 curl（会弹 Only one curl command
-   at a time），所以手机版绝不能用 curl || curl；Mac/Linux 统一走这条，
-   不依赖系统有没有 curl，行为也一致。下载先写 .new、校验像脚本再原子替换，
+/* Mac / Linux 下载 cf-best.py：只用 python3 内置 urllib 顺序试三镜像，
+   不依赖系统有没有 curl。下载先写 .new、校验像脚本再原子替换，
    三个镜像都失败时以非零状态退出，后面的 && 不执行，绝不误跑旧脚本。
    外层 shell 单引号包住 -c 参数；Python 代码经 exec 的双引号字符串传，
-   代码内的双引号统一转义成 \"，换行写成 \n，整条命令保持一行可粘贴。 */
+   代码内的双引号统一转义成 \"，换行写成 \n，整条命令保持一行可粘贴。
+   注意 a-Shell 手机版不用这条：实测 urllib 三镜像在手机上全超时，
+   而单条 curl 能下，所以手机版走 buildPhoneCommand 的单 curl。 */
 function cfPythonDownloadCommand() {
   var lines = [
     "import os,sys,urllib.request",
@@ -708,7 +725,7 @@ function cfPythonDownloadCommand() {
     }).join(",") + "]",
     "for u in urls:",
     " try:",
-    '  req=urllib.request.Request(u,headers={"User-Agent":"edge-forge-downloader/0.1.4"})',
+    '  req=urllib.request.Request(u,headers={"User-Agent":"edge-forge-downloader/0.1.5"})',
     "  d=urllib.request.urlopen(req,timeout=10).read()",
     '  if b"__version__" not in d: raise ValueError("unexpected content")',
     '  f=open("cf-best.py.new","wb"); f.write(d); f.close()',
@@ -729,7 +746,7 @@ function cfPythonDownloadCommand() {
 /* 下载 cf-best.py 并运行 runCmd，三镜像依次兜底（raw 被重置时自动换）。
    Windows（PowerShell 5.1）：curl.exe + $LASTEXITCODE 判断串联；
    三个都失败就报错停下，绝不误跑目录里残留的旧版脚本。
-   Unix / a-Shell：python3 urllib 下载（见上），成功才 && 运行。 */
+   Mac / Linux：python3 urllib 下载（见上），成功才 && 运行。 */
 function cfDownloadAndRun(win, runCmd) {
   if (win) {
     var tries = CF_PY_URLS.map(function (url, i) {
@@ -909,7 +926,21 @@ function cfFormatPhoneList(ranked) {
   }).join("\n");
 }
 
-/* 手机脚本版命令：与模块一同参数，加 --phone。域名为空返回 ""。 */
+/* a-Shell 手机版下载镜像：默认 jsDelivr（实测单条 curl 能下），
+   备选 raw / statically 由页面各给一条完整命令手动换。
+   a-Shell mini 一条命令里串联多个 curl 会弹 Only one curl command
+   at a time，python urllib 三镜像又实测全超时，所以每条命令
+   只放一个 curl、只用一个镜像，下载失败 && 后面不运行。 */
+var CF_PHONE_MIRRORS = {
+  jsdelivr: CF_PY_URLS[1],
+  raw: CF_PY_URLS[0],
+  statically: CF_PY_URLS[2]
+};
+
+/* 手机脚本版命令：与模块一同参数，加 --phone。域名为空返回 ""。
+   platform "ashell"：单条 curl（opts.mirror 选镜像，默认 jsdelivr）
+   && python3 运行，一条粘贴；"windows"：curl.exe 串联兜底；
+   其余（Mac/Linux）：python3 urllib 三镜像下载。 */
 function buildPhoneCommand(opts) {
   opts = opts || {};
   var domain = cfTrim(opts.domain);
@@ -921,6 +952,11 @@ function buildPhoneCommand(opts) {
   if (regions.length) run += " --regions " + cfQuoteFor(win, regions.join(","));
   run += " --keep " + cfKeep(opts.keep);
   run += cfPortsArg(opts, win);
+  if (cfTrim(opts.platform).toLowerCase() === "ashell") {
+    var url = CF_PHONE_MIRRORS[cfTrim(opts.mirror).toLowerCase()]
+      || CF_PHONE_MIRRORS.jsdelivr;
+    return "curl -fsSL --connect-timeout 10 " + url + " -o cf-best.py && " + run;
+  }
   return cfDownloadAndRun(win, run);
 }
 
@@ -948,6 +984,7 @@ var CFForge = {
   PHONE_REGION_UNKNOWN: CF_PHONE_REGION_UNKNOWN,
   clampInt: cfClampInt,
   buildPhoneCommand: buildPhoneCommand,
+  PHONE_MIRRORS: CF_PHONE_MIRRORS,
   pythonDownloadCommand: cfPythonDownloadCommand
 };
 if (typeof window !== "undefined") window.CFForge = CFForge;
@@ -999,15 +1036,28 @@ if (typeof document !== "undefined") {
         regions: regions, keep: val("cf-keep"), ports: ports
       };
       var phoneReady = regions.length && ports.length;
+      /* a-Shell 版：单 curl，默认 jsDelivr，备选 raw / statically 各一条 */
+      phoneOpts.platform = "ashell";
       var phoneCmd = phoneReady ? CFForge.buildPhoneCommand(phoneOpts) : "";
+      phoneOpts.mirror = "raw";
+      var phoneCmdRaw = phoneReady ? CFForge.buildPhoneCommand(phoneOpts) : "";
+      phoneOpts.mirror = "statically";
+      var phoneCmdStatically = phoneReady ? CFForge.buildPhoneCommand(phoneOpts) : "";
+      delete phoneOpts.mirror;
       phoneOpts.platform = "windows";
       var phoneCmdWin = phoneReady ? CFForge.buildPhoneCommand(phoneOpts) : "";
       var phonePlaceholder = "先填隧道域名并至少勾选一个地区和一个端口，填好这里自动生成手机版命令。";
       $("phone-cmd").textContent = phoneCmd || phonePlaceholder;
+      $("phone-cmd-raw").textContent = phoneCmdRaw || phonePlaceholder;
+      $("phone-cmd-statically").textContent = phoneCmdStatically || phonePlaceholder;
       $("phone-cmd-win").textContent = phoneCmdWin || phonePlaceholder;
       $("copy-phone-cmd").disabled = !phoneCmd;
+      $("copy-phone-cmd-raw").disabled = !phoneCmdRaw;
+      $("copy-phone-cmd-statically").disabled = !phoneCmdStatically;
       $("copy-phone-cmd-win").disabled = !phoneCmdWin;
       $("copied-phone-cmd").hidden = true;
+      $("copied-phone-cmd-raw").hidden = true;
+      $("copied-phone-cmd-statically").hidden = true;
       $("copied-phone-cmd-win").hidden = true;
       /* 模块二测速与模块一共用运营商标签 */
       $("dmit-speed-cmd").textContent =
@@ -1095,6 +1145,8 @@ if (typeof document !== "undefined") {
     bindCopy("copy-cf", "cf-cmd", "copied-cf");
     bindCopy("copy-cf-win", "cf-cmd-win", "copied-cf-win");
     bindCopy("copy-phone-cmd", "phone-cmd", "copied-phone-cmd");
+    bindCopy("copy-phone-cmd-raw", "phone-cmd-raw", "copied-phone-cmd-raw");
+    bindCopy("copy-phone-cmd-statically", "phone-cmd-statically", "copied-phone-cmd-statically");
     bindCopy("copy-phone-cmd-win", "phone-cmd-win", "copied-phone-cmd-win");
     bindCopy("copy-dmit-speed", "dmit-speed-cmd", "copied-dmit-speed");
     bindCopy("copy-dmit-speed-win", "dmit-speed-cmd-win", "copied-dmit-speed-win");
