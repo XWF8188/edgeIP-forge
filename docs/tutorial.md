@@ -47,10 +47,22 @@ Windows PowerShell（5.1 不支持 `&&` 分隔、`curl` 是 Invoke-WebRequest �
 生成器页面每个命令区都有分开的 Windows 版，直接复制那版最省事）：
 
 ```powershell
-curl.exe -fsSL https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py -o cf-best.py; py cf-best.py --domain 'tunnel.example.com' --isp 'telecom'
+curl.exe -fsSL --connect-timeout 10 https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py -o cf-best.py; if ($LASTEXITCODE -ne 0) { curl.exe -fsSL --connect-timeout 10 https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/cf-best.py -o cf-best.py }; if ($LASTEXITCODE -ne 0) { curl.exe -fsSL --connect-timeout 10 https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/cf-best.py -o cf-best.py }; if ($LASTEXITCODE -eq 0) { py cf-best.py --domain 'tunnel.example.com' --isp 'telecom' } else { Write-Host '脚本下载失败：三个镜像都连不上，检查网络后重试（旧版脚本未运行）' }
 ```
 
 没装 Python 的先到 python.org 装，安装时勾上 Add python.exe to PATH。
+
+下载带镜像兜底：命令先试 GitHub raw，失败自动换 jsDelivr、statically
+两个镜像。raw 打不开（连接被重置、超时）是网络问题，不是脚本坏了，
+命令会自动换，不用手动处理；三个都失败会明确报错停下，
+**不会误跑目录里残留的旧版脚本**。要是报 `unrecognized arguments`
+（比如旧版没有 `--ports`），多半是下载失败跑了旧版，
+用 `py cf-best.py --version`（Mac / Linux：`python3 cf-best.py --version`）
+查版本，报告头也带版本号。手动下载地址（relay.sh 把文件名换掉即可）：
+
+- https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py
+- https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/cf-best.py
+- https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/cf-best.py
 
 参数大白话：`--domain` 填你的隧道域名（必填）；`--isp` 填当前宽带运营商
 （电信 / 联通，只写进报告方便区分两次结果）。地区默认全开、日本置顶，
@@ -143,9 +155,7 @@ LAX / SJC = 美国西海岸）；
 提醒：测速耗流量（下载测速部分每个候选约 2MB）、手机会发热，
 插着电、连 WiFi 测更好；晚高峰（晚上 8–11 点）测最准；
 电信、联通分开测（比如家里电信 WiFi 测一份、联通流量再测一份，别混用）。
-脚本 URL 发布到 GitHub 后命令才能直接下载运行；本地版先把
-`scripts/cf-best.py` 传到手机，再在 a-Shell mini 里运行
-`python3 cf-best.py --phone --domain 你的域名 --isp 电信`。
+命令下载脚本同样带三镜像兜底（raw 失败自动换 jsDelivr / statically）。
 
 成功长什么样：终端出现按地区分组的排名表和一句用法提示，
 最后一行写报告存到了哪个文件。挑 IP 换节点行地址的方法和电脑版第 3 步一样。
@@ -222,8 +232,11 @@ LAX / SJC = 美国西海岸）；
 
 在哪操作：入口机的终端里。
 
-v0.1 是本地版，先把项目里的 `scripts/relay.sh` 传到入口机上
+用生成器网页的部署命令最省事（自动 SSH 登录入口机、下载脚本带
+三镜像兜底：raw 失败自动换 jsDelivr / statically，入口机网络差也不怕）。
+也可以把项目里的 `scripts/relay.sh` 传到入口机上
 （scp、面板文件管理、或直接把内容粘贴存成文件都可以），然后按模式运行。
+查部署脚本版本：入口机上 `edge-forge version`。
 
 自建反代（把 `104.16.0.1` 换成模块一测出的优选 IP）：
 

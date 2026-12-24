@@ -309,10 +309,12 @@
           <strong>不要用 cmd</strong>；Mac / Linux 用终端粘贴对应版。
           Windows 版用 <code>curl.exe</code> 下载、<code>py</code> 启动 Python；
           没装 Python 的先到 python.org 装，安装时勾上 Add python.exe to PATH。</p>
-        <div class="notice"><strong>先看清：</strong>命令里的脚本 URL 要等本项目发布到 GitHub 后才生效。
-          本地版不用等下载链接——把项目里的 <code>scripts/cf-best.py</code> 拿到本地电脑上，
-          Windows 在 PowerShell 里 <code>py cf-best.py --domain 你的域名 …</code>、
-          Mac / Linux <code>python3 cf-best.py --domain 你的域名 …</code> 运行，参数和上面生成的一样。</div>
+        <div class="notice"><strong>下载说明：</strong>命令先从 GitHub raw 下载脚本，
+          失败自动换 jsDelivr、statically 两个镜像（raw 在部分网络会被重置，
+          这是网络问题不是脚本坏了）。三个都失败会明确报错停下，
+          不会误跑目录里残留的旧版脚本。下载后想确认版本：
+          Windows <code>py cf-best.py --version</code>、
+          Mac / Linux <code>python3 cf-best.py --version</code>。</div>
       </div>
     </aside>
   </div>
@@ -402,9 +404,7 @@
         <button class="btn" id="copy-phone-cmd-win" type="button">复制 Windows 版</button>
         <span class="muted" id="copied-phone-cmd-win" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
       </div>
-      <p class="hint">命令里的脚本 URL 发布到 GitHub 后生效；本地版把
-        <code>scripts/cf-best.py</code> 传到手机后在 a-Shell mini 里
-        <code>python3 cf-best.py --phone --domain 你的域名 …</code> 运行。
+      <p class="hint">命令下载脚本同样带三镜像兜底（raw 失败自动换 jsDelivr / statically）。
         测速耗流量、手机会发热，插着电、连 WiFi 测更好；晚高峰测最准。</p>
     </div>
   </div>
@@ -440,9 +440,8 @@
       <button class="btn" id="copy-dmit-speed" type="button">复制 Mac / Linux 版</button>
       <span class="muted" id="copied-dmit-speed" hidden>已复制，去本地电脑的终端粘贴回车。</span>
     </div>
-    <p class="hint">同样地，脚本 URL 发布到 GitHub 后生效；本地版 Windows 在 PowerShell 里
-      <code>py cf-best.py --dmit --isp 标签</code>、Mac / Linux
-      <code>python3 cf-best.py --dmit --isp 标签</code> 运行。</p>
+    <p class="hint">下载同样带三镜像兜底（raw 失败自动换 jsDelivr / statically），
+      三个都失败会报错停下、不会误跑旧版脚本。</p>
   </div>
 
   <div class="layout">
@@ -524,7 +523,7 @@
           <span class="muted" id="copied-relay" hidden>已复制，去本地电脑的终端粘贴回车，按提示输 SSH 密码。</span>
         </div>
         <p class="hint">在本地电脑粘贴运行（Windows 用 PowerShell，不要用 cmd），命令会 SSH 登录入口机部署。
-          脚本 URL 发布到 GitHub 后生效。</p>
+          入口机上下载部署脚本同样带三镜像兜底（raw 失败自动换 jsDelivr / statically）。</p>
       </div>
       <div class="card">
         <h3>卸载（中转 + 反代全部）</h3>
@@ -599,8 +598,20 @@
 <script>
 "use strict";
 /* === generator-logic-start（纯函数，可被 node 抽取/require 测试，无 DOM 依赖）=== */
-var CF_RAW_PY = "https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py";
-var CF_RAW_SH = "https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/relay.sh";
+/* 脚本下载三镜像：raw 在部分网络会被重置/墙，命令按顺序自动兜底。
+   jsDelivr / statically 都是 GitHub 仓库文件的 CDN 镜像，内容与 raw 一致。 */
+var CF_PY_URLS = [
+  "https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py",
+  "https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/cf-best.py",
+  "https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/cf-best.py"
+];
+var CF_SH_URLS = [
+  "https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/relay.sh",
+  "https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/relay.sh",
+  "https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/relay.sh"
+];
+var CF_RAW_PY = CF_PY_URLS[0];
+var CF_RAW_SH = CF_SH_URLS[0];
 var CF_REGIONS = ["jp", "kr", "hk", "tw", "sg", "nl", "de", "us"];
 /* Cloudflare 支持的六个 HTTPS 端口；不同端口在运营商处封锁/限速可能不同 */
 var CF_PORTS = [443, 2053, 2083, 2087, 2096, 8443];
@@ -676,6 +687,36 @@ function cfPortsArg(opts, win) {
   return " --ports " + cfQuoteFor(win, ports.join(","));
 }
 
+/* 下载 cf-best.py 并运行 runCmd，三镜像依次兜底（raw 被重置时自动换）。
+   Windows（PowerShell 5.1）：curl.exe + $LASTEXITCODE 判断串联；
+   三个都失败就报错停下，绝不误跑目录里残留的旧版脚本。
+   Unix：|| 串联，下载全失败时 && 后面的运行命令不会执行。 */
+function cfDownloadAndRun(win, runCmd) {
+  if (win) {
+    var tries = CF_PY_URLS.map(function (url, i) {
+      var one = "curl.exe -fsSL --connect-timeout 10 " + url + " -o cf-best.py";
+      return i === 0 ? one : "if ($LASTEXITCODE -ne 0) { " + one + " }";
+    });
+    return tries.join("; ")
+      + "; if ($LASTEXITCODE -eq 0) { " + runCmd + " }"
+      + " else { Write-Host '脚本下载失败：三个镜像都连不上，检查网络后重试（旧版脚本未运行）' }";
+  }
+  return "(" + CF_PY_URLS.map(function (url) {
+    return "curl -fsSL --connect-timeout 10 " + url + " -o cf-best.py";
+  }).join(" || ") + ") && " + runCmd;
+}
+
+/* 中转部署远程命令：服务器上下载 relay.sh 同样三镜像兜底。
+   先下到临时文件、成功才执行（直接管道时下载失败会喂给 sh 空输入、
+   静默假成功）；退出码透传，临时文件用完删除。 */
+function cfRelayRemote(env) {
+  var dl = CF_SH_URLS.map(function (url) {
+    return "curl -fsSL --connect-timeout 10 " + url + ' -o "$t"';
+  }).join(" || ");
+  return 't=$(mktemp); (' + dl + ') && env ' + env + ' sh "$t"; '
+    + 'r=$?; rm -f "$t"; exit $r';
+}
+
 /* 模块一：CF 多地区优选命令。域名为空返回 ""，由页面显示提示。 */
 function buildCfCommand(opts) {
   opts = opts || {};
@@ -684,25 +725,21 @@ function buildCfCommand(opts) {
   var win = cfIsWindows(opts);
   /* Windows PowerShell 5.1：没有 && 分隔符（用 ;），curl 是 Invoke-WebRequest
      别名（必须写 curl.exe），python3 往往不存在（用 py 启动器） */
-  var parts = [
-    (win ? "curl.exe" : "curl") + " -fsSL " + CF_RAW_PY + " -o cf-best.py",
-    (win ? "py" : "python3") + " cf-best.py --domain " + cfQuoteFor(win, domain)
-      + " --isp " + cfQuoteFor(win, cfIsp(opts.isp))
-  ];
+  var run = (win ? "py" : "python3") + " cf-best.py --domain " + cfQuoteFor(win, domain)
+    + " --isp " + cfQuoteFor(win, cfIsp(opts.isp));
   var regions = cfRegionList(opts.regions);
-  if (regions.length) parts[1] += " --regions " + cfQuoteFor(win, regions.join(","));
-  parts[1] += " --keep " + cfKeep(opts.keep);
-  parts[1] += cfPortsArg(opts, win);
-  return parts.join(win ? "; " : " && ");
+  if (regions.length) run += " --regions " + cfQuoteFor(win, regions.join(","));
+  run += " --keep " + cfKeep(opts.keep);
+  run += cfPortsArg(opts, win);
+  return cfDownloadAndRun(win, run);
 }
 
 /* 模块二①：DMIT 机房测速命令 */
 function buildDmitSpeedCommand(opts) {
   opts = opts || {};
   var win = cfIsWindows(opts);
-  return (win ? "curl.exe" : "curl") + " -fsSL " + CF_RAW_PY + " -o cf-best.py"
-    + (win ? "; py" : " && python3") + " cf-best.py --dmit --isp "
-    + cfQuoteFor(win, cfIsp(opts.isp));
+  return cfDownloadAndRun(win, (win ? "py" : "python3")
+    + " cf-best.py --dmit --isp " + cfQuoteFor(win, cfIsp(opts.isp)));
 }
 
 /* ssh 目标：安全字符（IP / 主机名）直接写，其余单引号包裹，防注入 */
@@ -731,7 +768,7 @@ function buildRelayCommand(opts) {
     + " EF_TARGET=" + cfShellQuote(target)
     + " EF_TARGET_PORT=" + cfShellQuote(cfPort(opts.targetPort, 443))
     + " EF_PROTOCOL=" + cfShellQuote(protocol);
-  var remote = "curl -fsSL " + CF_RAW_SH + " | env " + env + " sh";
+  var remote = cfRelayRemote(env);
   if (cfIsWindows(opts)) {
     /* PowerShell 双引号会展开 $/反引号且 \" 不是转义符：远程命令整体用
        PS 单引号包裹（内部单引号翻倍），原样传给远程 sh */
@@ -747,7 +784,7 @@ function buildRelayUninstallCommand(opts) {
   opts = opts || {};
   var ip = cfTrim(opts.ip);
   if (!ip) return "";
-  var remote = "curl -fsSL " + CF_RAW_SH + " | env ACTION=uninstall sh";
+  var remote = cfRelayRemote("ACTION=uninstall");
   if (cfIsWindows(opts)) {
     return "ssh -p " + cfPort(opts.sshPort, 22) + " root@" + cfSshTarget(ip, true)
       + " " + cfPsQuote(remote);
@@ -841,21 +878,20 @@ function buildPhoneCommand(opts) {
   var domain = cfTrim(opts.domain);
   if (!domain) return "";
   var win = cfIsWindows(opts);
-  var parts = [
-    (win ? "curl.exe" : "curl") + " -fsSL " + CF_RAW_PY + " -o cf-best.py",
-    (win ? "py" : "python3") + " cf-best.py --phone --domain " + cfQuoteFor(win, domain)
-      + " --isp " + cfQuoteFor(win, cfIsp(opts.isp))
-  ];
+  var run = (win ? "py" : "python3") + " cf-best.py --phone --domain "
+    + cfQuoteFor(win, domain) + " --isp " + cfQuoteFor(win, cfIsp(opts.isp));
   var regions = cfRegionList(opts.regions);
-  if (regions.length) parts[1] += " --regions " + cfQuoteFor(win, regions.join(","));
-  parts[1] += " --keep " + cfKeep(opts.keep);
-  parts[1] += cfPortsArg(opts, win);
-  return parts.join(win ? "; " : " && ");
+  if (regions.length) run += " --regions " + cfQuoteFor(win, regions.join(","));
+  run += " --keep " + cfKeep(opts.keep);
+  run += cfPortsArg(opts, win);
+  return cfDownloadAndRun(win, run);
 }
 
 var CFForge = {
   RAW_PY: CF_RAW_PY,
   RAW_SH: CF_RAW_SH,
+  PY_URLS: CF_PY_URLS,
+  SH_URLS: CF_SH_URLS,
   REGIONS: CF_REGIONS,
   PORTS: CF_PORTS,
   portList: cfPortList,

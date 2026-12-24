@@ -17,6 +17,7 @@
 
 set -eu
 
+EF_VERSION=0.1.1
 ACTION=${ACTION:-install}
 # 新参数 EF_* 优先，旧参数名兼容
 EF_MODE=${EF_MODE:-relay}
@@ -31,7 +32,8 @@ SHORTCODE=/usr/local/bin/edge-forge
 CONF_DIR=/etc/edge-forge
 
 usage() {
-    cat <<'EOF'
+    cat <<EOF
+edge-forge relay $EF_VERSION
 用法（参数经环境变量传入，需要 root）：
 
   安装 / 更新中转（转发到现有节点）：
@@ -46,7 +48,7 @@ usage() {
   卸载全部：      ACTION=uninstall sh relay.sh   （或 edge-forge uninstall）
 
 参数说明：
-  ACTION         install（默认）/ uninstall / info
+  ACTION         install（默认）/ uninstall / info / version
   EF_MODE        relay（中转，默认）/ reverse（CF 反代）
   EF_LISTEN      本机监听端口，1-65535，安装必填；反代默认建议 443，
                  NAT 小鸡必须填商家映射端口
@@ -126,7 +128,7 @@ show_one() {  # $1=模式名 $2=标题
 }
 
 do_info() {
-    echo "edge-forge 部署信息"
+    echo "edge-forge 部署信息（relay $EF_VERSION）"
     show_one relay "中转（relay）"
     show_one reverse "自建 CF 反代（reverse）"
     echo "  卸载命令：edge-forge uninstall（删全部本项目文件/服务）"
@@ -167,6 +169,7 @@ write_shortcode() {
 #   edge-forge            查看中转 / 反代部署信息
 #   edge-forge uninstall  卸载全部（只删本项目文件/服务）
 set -eu
+EF_VERSION=0.1.1
 BIN=/usr/local/bin/edge-forge-relay
 SHORTCODE=/usr/local/bin/edge-forge
 CONF_DIR=/etc/edge-forge
@@ -215,10 +218,13 @@ remove_service() {
 
 case ${1:-info} in
     info)
-        echo "edge-forge 部署信息"
+        echo "edge-forge 部署信息（relay $EF_VERSION）"
         show_one relay "中转（relay）"
         show_one reverse "自建 CF 反代（reverse）"
         echo "  卸载命令：edge-forge uninstall（删全部本项目文件/服务）"
+        ;;
+    version|--version)
+        echo "edge-forge relay $EF_VERSION"
         ;;
     uninstall)
         [ "$(id -u)" = "0" ] || { echo "错误：卸载需要 root 权限。" >&2; exit 1; }
@@ -230,7 +236,7 @@ case ${1:-info} in
         exec rm -f "$SHORTCODE"
         ;;
     *)
-        echo "用法：edge-forge（查看信息） / edge-forge uninstall（卸载全部）" >&2
+        echo "用法：edge-forge（查看信息） / edge-forge uninstall（卸载全部） / edge-forge version" >&2
         exit 1
         ;;
 esac
@@ -400,7 +406,7 @@ EOF
 
     echo ""
     if [ "$EF_MODE" = "reverse" ]; then
-        echo "安装成功：edge-forge 自建 CF 反代已启动"
+        echo "安装成功：edge-forge 自建 CF 反代已启动（relay $EF_VERSION）"
         echo "  入口地址：本机公网 IP:$EF_LISTEN（监听端口 $EF_LISTEN，TCP）"
         echo "  目标 Cloudflare：$EF_TARGET:$EF_TARGET_PORT"
         echo "  查看信息：edge-forge"
@@ -411,7 +417,7 @@ EOF
         echo "  SNI / Host 保持你的隧道域名不变，其余参数全部不变。"
         echo "  链路：手机 -> 本机入口 -> Cloudflare -> 隧道 -> 落地 VPS。"
     else
-        echo "安装成功：edge-forge 中转已启动"
+        echo "安装成功：edge-forge 中转已启动（relay $EF_VERSION）"
         echo "  入口地址：本机公网 IP:$EF_LISTEN（监听端口 $EF_LISTEN，模式：$EF_PROTOCOL）"
         echo "  转发目标：$EF_TARGET:$EF_TARGET_PORT"
         echo "  查看信息：edge-forge"
@@ -431,8 +437,9 @@ case $ACTION in
     install)   do_install ;;
     uninstall) do_uninstall ;;
     info)      do_info ;;
+    version)   echo "edge-forge relay $EF_VERSION" ;;
     *)
-        echo "错误：ACTION 不合法：$ACTION（只能是 install / uninstall / info）" >&2
+        echo "错误：ACTION 不合法：$ACTION（只能是 install / uninstall / info / version）" >&2
         usage >&2
         exit 1
         ;;

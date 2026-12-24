@@ -19,6 +19,9 @@ cf-best.py — edge-forge 测速脚本（Python 3 标准库，Windows/macOS/Linu
 封锁/限速程度可能不同。--ports 逗号分隔选要测的端口（默认只测 443，
 --ports all = 六个全测）；每个 IP×端口组合分别测，报告排名带 IP:端口。
 端口越多总探测量越大（IP 数×端口数），全测耗时约 6 倍。
+
+版本：--version 查看（edge-forge cf-best x.y.z），报告头也带版本号，
+方便确认下载到的是不是最新版（下载失败误跑旧版时先查这个）。
 """
 
 import argparse
@@ -34,6 +37,8 @@ import subprocess
 import sys
 import time
 import urllib.request
+
+__version__ = "0.1.1"
 
 # ---------------------------------------------------------------------------
 # 基础数据
@@ -140,7 +145,7 @@ def expand_combos(ips, ports):
 def fetch_cf_ranges(timeout=5):
     """尝试从 CF 官网更新 IP 段，失败用内置列表。返回 (ranges, 来源说明)。"""
     try:
-        req = urllib.request.Request(CF_RANGES_URL, headers={"User-Agent": "cf-best/0.1"})
+        req = urllib.request.Request(CF_RANGES_URL, headers={"User-Agent": "cf-best/0.1.1"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             text = resp.read().decode("utf-8", "replace")
         ranges = []
@@ -197,7 +202,7 @@ def https_get_via_ip(ip, host, path, timeout=6.0, max_bytes=65536, port=443):
     raw = socket.create_connection((ip, port), timeout=timeout)
     try:
         with ctx.wrap_socket(raw, server_hostname=host) as tls:
-            req = ("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: cf-best/0.1\r\n"
+            req = ("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: cf-best/0.1.1\r\n"
                    "Accept: */*\r\nConnection: close\r\n\r\n" % (path, host))
             tls.sendall(req.encode("ascii"))
             chunks = []
@@ -261,7 +266,7 @@ def download_speed(ip, nbytes=5_000_000, timeout=10.0, port=443):
         with ctx.wrap_socket(raw, server_hostname=SPEED_HOST) as tls:
             tls.settimeout(timeout)
             req = ("GET /__down?bytes=%d HTTP/1.1\r\nHost: %s\r\n"
-                   "User-Agent: cf-best/0.1\r\nConnection: close\r\n\r\n"
+                   "User-Agent: cf-best/0.1.1\r\nConnection: close\r\n\r\n"
                    % (nbytes, SPEED_HOST))
             tls.sendall(req.encode("ascii"))
             header_done = False
@@ -448,6 +453,7 @@ def build_report(results, regions, keep, isp, domain, notes=None, now=None,
     out = []
     out.append("# Cloudflare 优选 IP 报告")
     out.append("")
+    out.append("- 脚本版本：edge-forge cf-best %s" % __version__)
     out.append("- 时间：%s" % now.strftime("%Y-%m-%d %H:%M:%S"))
     out.append("- 运营商标签：%s" % isp)
     out.append("- 隧道域名：%s" % domain)
@@ -623,6 +629,7 @@ def run_dmit(args):
     ok = [r for r in rows if r["avg"] is not None]
     ok.sort(key=lambda r: (r["loss"] or 0, r["avg"]))
     out = ["# DMIT 机房测速报告", "",
+           "- 脚本版本：edge-forge cf-best %s" % __version__,
            "- 时间：%s" % now.strftime("%Y-%m-%d %H:%M:%S"),
            "- 运营商标签：%s" % args.isp,
            "- 测试 IP 来源：lg.dmit.sh 公开信息，核实日期 2026-12-24", "",
@@ -664,6 +671,9 @@ def parse_args(argv=None):
     p = argparse.ArgumentParser(
         description="edge-forge 测速：CF 多地区优选 IP / DMIT 机房测速。"
                     "测速前请关掉代理，晚高峰测最准。")
+    p.add_argument("--version", action="version",
+                   version="edge-forge cf-best %s" % __version__,
+                   help="显示脚本版本")
     p.add_argument("--domain", default="", help="隧道域名（CF 优选模式必填），如 tunnel.example.com")
     p.add_argument("--isp", default="其它", help="运营商标签：电信 / 联通 / 移动 / 其它（只写进报告）")
     p.add_argument("--regions", default="jp,kr,hk,tw,sg,nl,de,us",

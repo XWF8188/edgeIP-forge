@@ -79,11 +79,13 @@ edge-forge/
    `curl` 是别名、`python3` 往往不存在），用生成器页面的 Windows 版命令，或：
 
    ```powershell
-   curl.exe -fsSL https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py -o cf-best.py; py cf-best.py --domain 'tunnel.example.com' --isp 'telecom'
+   curl.exe -fsSL --connect-timeout 10 https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py -o cf-best.py; if ($LASTEXITCODE -ne 0) { curl.exe -fsSL --connect-timeout 10 https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/cf-best.py -o cf-best.py }; if ($LASTEXITCODE -ne 0) { curl.exe -fsSL --connect-timeout 10 https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/cf-best.py -o cf-best.py }; if ($LASTEXITCODE -eq 0) { py cf-best.py --domain 'tunnel.example.com' --isp 'telecom' } else { Write-Host '脚本下载失败：三个镜像都连不上，检查网络后重试（旧版脚本未运行）' }
    ```
 
    没装 Python 的先到 python.org 装，安装时勾上 Add python.exe to PATH，
-   之后用 `py` 启动。
+   之后用 `py` 启动。命令带下载镜像兜底（见下「脚本下载镜像」），
+   raw 被重置会自动换镜像；三个都失败会报错停下，不会误跑旧版脚本。
+   下载后可用 `py cf-best.py --version` 确认版本（报告头也带版本号）。
 
    想连端口一起测就加 `--ports`：`--ports 443,8443` 只测这两个，
    `--ports all` 六个 HTTPS 端口全测（耗时约 6 倍）。生成器页面模块一
@@ -130,17 +132,22 @@ EF_MODE=relay EF_LISTEN=20000 EF_TARGET=203.0.113.10 EF_TARGET_PORT=443 EF_PROTO
 - 中转 / 反代模块：脚本文件拷到入口机上用 `sh` 运行，需要 root；
 - v0.1 不依赖任何在线服务，配置只存在本机（部署配置在入口机的 `/etc/edge-forge/`）。
 
-## 脚本 URL 说明
+## 脚本下载镜像
 
-v0.1 为本地版，尚未发布到 GitHub，因此现在没有可用的在线脚本 URL，
-请按上面的本地运行方式使用。项目发布后，中转脚本将可通过仓库的 raw 文件地址
-一行命令下载运行，形式如下（发布后以仓库实际地址为准）：
+生成器命令下载脚本时依次试三个地址，失败自动换下一个：
+GitHub raw → jsDelivr → statically（后两个是 GitHub 仓库文件的 CDN 镜像，
+内容与 raw 一致）。raw.githubusercontent.com 在部分网络会被重置或打不开，
+这是网络问题，不是脚本坏了；命令会自动换镜像，不用手动处理。
+中转部署命令在入口机上下载 `relay.sh` 同样带三镜像兜底。
+三个都失败时命令会明确报错停下，**不会误跑目录里残留的旧版脚本**
+（旧版缺新参数时会报 unrecognized arguments，先怀疑下载没更新，
+用 `py cf-best.py --version` / `python3 cf-best.py --version` 查版本）。
 
-```sh
-# 发布后生效，v0.1 请勿直接使用下面这行
-EF_MODE=reverse EF_LISTEN=443 EF_TARGET=104.16.0.1 EF_TARGET_PORT=443 \
-  sh -c "$(curl -fsSL https://raw.githubusercontent.com/<owner>/edge-forge/main/scripts/relay.sh)"
-```
+手动下载地址（cf-best.py，relay.sh 把文件名换掉即可）：
+
+- https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py
+- https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/cf-best.py
+- https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/cf-best.py
 
 ## 说明
 
