@@ -83,19 +83,38 @@
   .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);align-items:start}
   .side{display:grid;gap:var(--gap);min-width:0}
   .side .card{margin:0}
-  /* 模块二：左栏表单下方接「注意」卡，与右栏部署+卸载配平，不留大块空白；
-     移动端单列顺序为表单→命令→注意。 */
-  .layout-relay{grid-template-areas:"form" "side" "explain"}
-  .layout-relay>.card{grid-area:form;margin:0}
-  .layout-relay>.side{grid-area:side}
+  /* 模块二（按草图）：上部署表单整宽、中左部署命令右卸载等宽、下注意整宽；
+     DMIT 卡在表单下方整宽。移动端单列：DMIT→表单→部署命令→卸载→注意。 */
+  .layout-relay{grid-template-columns:minmax(0,1fr);align-items:stretch;
+    grid-template-areas:"dmit" "form" "deploy" "uninstall" "explain"}
+  .layout-relay>.relay-dmit-card{grid-area:dmit;margin:0}
+  .layout-relay>.relay-form-card{grid-area:form;margin:0}
+  .layout-relay>.relay-deploy-card{grid-area:deploy;margin:0}
+  .layout-relay>.relay-uninstall-card{grid-area:uninstall;margin:0}
   .layout-relay>.explain-card{grid-area:explain;margin:0}
-  .explain-card ol.steps{grid-template-columns:1fr;gap:.5rem}
-  .explain-card ol.steps li{padding:.6rem .75rem .6rem 2.7rem}
+  /* 部署命令/卸载两卡逐项对齐：同结构（标题/说明/标签/命令框/按钮/备选下拉），
+     说明行与按钮行定高、桌面并排时命令框等高，三处横线齐平 */
+  .relay-deploy-card,.relay-uninstall-card{display:flex;flex-direction:column}
+  .relay-deploy-card>p:not(.cmd-label),.relay-uninstall-card>p:not(.cmd-label){min-height:1.6em}
+  .relay-deploy-card .actions,.relay-uninstall-card .actions{min-height:2.5rem}
+  .explain-card ol.steps{display:flex;flex-wrap:wrap;gap:var(--gap)}
+  .explain-card ol.steps li{flex:1 1 15rem;padding:.6rem .75rem .6rem 2.7rem}
+  /* 部署表单整宽横排：字段多列栅格铺满（.row 与模式字段组透传为栅格项） */
+  @media (min-width:700px){
+    #form-relay{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--gap)}
+    #form-relay .row,#form-relay #fields-reverse:not([hidden]),
+    #form-relay #fields-relay:not([hidden]){display:contents}
+    #form-relay #fields-relay .field:last-child{grid-column:1/-1}
+  }
   @media (min-width:1024px){
     .layout{grid-template-columns:minmax(0,1fr) minmax(23rem,.92fr)}
     .side{position:sticky;top:4.2rem}
-    .layout-relay{grid-template-areas:"form side" "explain side"}
-    .layout-relay>.side{position:static}
+    .layout-relay{grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+      grid-template-areas:"form form" "dmit dmit" "deploy uninstall" "explain explain"}
+    #form-relay{grid-template-columns:repeat(3,minmax(0,1fr))}
+    /* 并排时两卡命令框等高（容 5 行，超长框内滚动），按钮/备选下拉齐平 */
+    .relay-deploy-card>pre,.relay-uninstall-card>pre{
+      height:calc(5*1.6em + 1.3rem + 2px);flex:none}
   }
   .field{margin:0 0 .5rem;min-width:0}
   label{display:block;font-weight:600;font-size:.86rem;margin:0 0 .25rem}
@@ -536,34 +555,8 @@
   </div>
   <p class="lead">任意 VPS 都能当入口机。中转转给现有节点，反代转给 Cloudflare。</p>
 
-  <div class="card">
-    <h3>① 想买 DMIT？先测速选机房（可选）</h3>
-    <p>本地电脑运行，测东京 / 香港 / 洛杉矶延迟。运营商标签：<strong id="dmit-isp-label">电信</strong>。报告存到 <code>cf-best-reports/</code>。</p>
-    <p class="cmd-label">Windows PowerShell</p>
-    <pre><code id="dmit-speed-cmd-win"></code></pre>
-    <div class="actions">
-      <button class="btn" id="copy-dmit-speed-win" type="button">复制 Windows 版</button>
-      <span class="muted" id="copied-dmit-speed-win" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
-    </div>
-    <p class="cmd-label">Mac / Linux</p>
-    <pre><code id="dmit-speed-cmd"></code></pre>
-    <div class="actions">
-      <button class="btn" id="copy-dmit-speed" type="button">复制 Mac / Linux 版</button>
-      <span class="muted" id="copied-dmit-speed" hidden>已复制，去本地电脑的终端粘贴回车。</span>
-    </div>
-    <details class="alt"><summary>主地址不通？展开备选命令（jsDelivr / raw / statically）</summary>
-
-    <div class="alt-row"><span class="alt-tag" title="备选一 · Windows PowerShell（jsDelivr 镜像）">一·Win·jsDelivr</span><pre><code id="dmit-speed-cmd-win-jsdelivr"></code></pre><button class="btn btn-mini" id="copy-dmit-speed-win-jsdelivr" type="button" aria-label="复制备选一 Windows 版（jsDelivr）">复制</button><span class="copied-note" id="copied-dmit-speed-win-jsdelivr" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span></div>
-    <div class="alt-row"><span class="alt-tag" title="备选一 · Mac / Linux（jsDelivr 镜像）">一·Mac·jsDelivr</span><pre><code id="dmit-speed-cmd-jsdelivr"></code></pre><button class="btn btn-mini" id="copy-dmit-speed-jsdelivr" type="button" aria-label="复制备选一 Mac / Linux 版（jsDelivr）">复制</button><span class="copied-note" id="copied-dmit-speed-jsdelivr" hidden>已复制，去本地电脑的终端粘贴回车。</span></div>
-    <div class="alt-row"><span class="alt-tag" title="备选二 · Windows PowerShell（GitHub raw 镜像）">二·Win·GitHub raw</span><pre><code id="dmit-speed-cmd-win-raw"></code></pre><button class="btn btn-mini" id="copy-dmit-speed-win-raw" type="button" aria-label="复制备选二 Windows 版（GitHub raw）">复制</button><span class="copied-note" id="copied-dmit-speed-win-raw" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span></div>
-    <div class="alt-row"><span class="alt-tag" title="备选二 · Mac / Linux（GitHub raw 镜像）">二·Mac·GitHub raw</span><pre><code id="dmit-speed-cmd-raw"></code></pre><button class="btn btn-mini" id="copy-dmit-speed-raw" type="button" aria-label="复制备选二 Mac / Linux 版（GitHub raw）">复制</button><span class="copied-note" id="copied-dmit-speed-raw" hidden>已复制，去本地电脑的终端粘贴回车。</span></div>
-    <div class="alt-row"><span class="alt-tag" title="备选三 · Windows PowerShell（statically 镜像）">三·Win·statically</span><pre><code id="dmit-speed-cmd-win-statically"></code></pre><button class="btn btn-mini" id="copy-dmit-speed-win-statically" type="button" aria-label="复制备选三 Windows 版（statically）">复制</button><span class="copied-note" id="copied-dmit-speed-win-statically" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span></div>
-    <div class="alt-row"><span class="alt-tag" title="备选三 · Mac / Linux（statically 镜像）">三·Mac·statically</span><pre><code id="dmit-speed-cmd-statically"></code></pre><button class="btn btn-mini" id="copy-dmit-speed-statically" type="button" aria-label="复制备选三 Mac / Linux 版（statically）">复制</button><span class="copied-note" id="copied-dmit-speed-statically" hidden>已复制，去本地电脑的终端粘贴回车。</span></div>
-    </details>
-  </div>
-
   <div class="layout layout-relay">
-    <div class="card">
+    <div class="card relay-form-card">
       <h3>② 部署：中转 / 自建反代</h3>
       <p class="lead" style="margin-bottom:.7rem">客户端改连入口机 IP + 监听端口，其余不变。</p>
       <form id="form-relay" autocomplete="off">
@@ -615,42 +608,82 @@
             <p class="hint">拿不准就双开。</p></div>
         </div>
       </form>
-      <div class="notice">SSH 密码不进命令，运行时当场输入。</div>
+      <div class="notice">SSH 密码不进命令，运行时当场输入。部署 / 卸载命令在本地电脑运行（Windows 用 PowerShell）。</div>
     </div>
-    <aside class="side" aria-label="模块二生成的命令">
-      <div class="card">
-        <h3>部署命令</h3>
-        <p class="cmd-label">Windows PowerShell</p>
-        <pre><code id="relay-cmd-win"></code></pre>
-        <div class="actions">
-          <button class="btn" id="copy-relay-win" type="button">复制 Windows 版</button>
-          <span class="muted" id="copied-relay-win" hidden>已复制，去 PowerShell 粘贴回车，按提示输 SSH 密码。</span>
-        </div>
-        <p class="cmd-label">Mac / Linux</p>
-        <pre><code id="relay-cmd"></code></pre>
-        <div class="actions">
-          <button class="btn" id="copy-relay" type="button">复制 Mac / Linux 版</button>
-          <span class="muted" id="copied-relay" hidden>已复制，去本地电脑的终端粘贴回车，按提示输 SSH 密码。</span>
-        </div>
-        <p class="hint">本地电脑运行（Windows 用 PowerShell）。下载失败把命令里的地址换成下方镜像：<br>jsDelivr <code>https://cdn.jsdelivr.net/gh/XWF8188/edgeIP-forge@main/scripts/relay.sh</code><br>raw <code>https://raw.githubusercontent.com/XWF8188/edgeIP-forge/main/scripts/relay.sh</code><br>statically <code>https://cdn.statically.io/gh/XWF8188/edgeIP-forge/main/scripts/relay.sh</code></p>
+  <div class="card relay-dmit-card">
+    <h3>① 想买 DMIT？先测速选机房（可选）</h3>
+    <p>本地电脑运行，测东京 / 香港 / 洛杉矶延迟。运营商标签：<strong id="dmit-isp-label">电信</strong>。报告存到 <code>cf-best-reports/</code>。</p>
+    <p class="cmd-label">Windows PowerShell</p>
+    <pre><code id="dmit-speed-cmd-win"></code></pre>
+    <div class="actions">
+      <button class="btn" id="copy-dmit-speed-win" type="button">复制 Windows 版</button>
+      <span class="muted" id="copied-dmit-speed-win" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
+    </div>
+    <p class="cmd-label">Mac / Linux</p>
+    <pre><code id="dmit-speed-cmd"></code></pre>
+    <div class="actions">
+      <button class="btn" id="copy-dmit-speed" type="button">复制 Mac / Linux 版</button>
+      <span class="muted" id="copied-dmit-speed" hidden>已复制，去本地电脑的终端粘贴回车。</span>
+    </div>
+    <details class="alt"><summary>主地址不通？展开备选命令（jsDelivr / raw / statically）</summary>
+
+    <div class="alt-row"><span class="alt-tag" title="备选一 · Windows PowerShell（jsDelivr 镜像）">一·Win·jsDelivr</span><pre><code id="dmit-speed-cmd-win-jsdelivr"></code></pre><button class="btn btn-mini" id="copy-dmit-speed-win-jsdelivr" type="button" aria-label="复制备选一 Windows 版（jsDelivr）">复制</button><span class="copied-note" id="copied-dmit-speed-win-jsdelivr" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span></div>
+    <div class="alt-row"><span class="alt-tag" title="备选一 · Mac / Linux（jsDelivr 镜像）">一·Mac·jsDelivr</span><pre><code id="dmit-speed-cmd-jsdelivr"></code></pre><button class="btn btn-mini" id="copy-dmit-speed-jsdelivr" type="button" aria-label="复制备选一 Mac / Linux 版（jsDelivr）">复制</button><span class="copied-note" id="copied-dmit-speed-jsdelivr" hidden>已复制，去本地电脑的终端粘贴回车。</span></div>
+    <div class="alt-row"><span class="alt-tag" title="备选二 · Windows PowerShell（GitHub raw 镜像）">二·Win·GitHub raw</span><pre><code id="dmit-speed-cmd-win-raw"></code></pre><button class="btn btn-mini" id="copy-dmit-speed-win-raw" type="button" aria-label="复制备选二 Windows 版（GitHub raw）">复制</button><span class="copied-note" id="copied-dmit-speed-win-raw" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span></div>
+    <div class="alt-row"><span class="alt-tag" title="备选二 · Mac / Linux（GitHub raw 镜像）">二·Mac·GitHub raw</span><pre><code id="dmit-speed-cmd-raw"></code></pre><button class="btn btn-mini" id="copy-dmit-speed-raw" type="button" aria-label="复制备选二 Mac / Linux 版（GitHub raw）">复制</button><span class="copied-note" id="copied-dmit-speed-raw" hidden>已复制，去本地电脑的终端粘贴回车。</span></div>
+    <div class="alt-row"><span class="alt-tag" title="备选三 · Windows PowerShell（statically 镜像）">三·Win·statically</span><pre><code id="dmit-speed-cmd-win-statically"></code></pre><button class="btn btn-mini" id="copy-dmit-speed-win-statically" type="button" aria-label="复制备选三 Windows 版（statically）">复制</button><span class="copied-note" id="copied-dmit-speed-win-statically" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span></div>
+    <div class="alt-row"><span class="alt-tag" title="备选三 · Mac / Linux（statically 镜像）">三·Mac·statically</span><pre><code id="dmit-speed-cmd-statically"></code></pre><button class="btn btn-mini" id="copy-dmit-speed-statically" type="button" aria-label="复制备选三 Mac / Linux 版（statically）">复制</button><span class="copied-note" id="copied-dmit-speed-statically" hidden>已复制，去本地电脑的终端粘贴回车。</span></div>
+    </details>
+  </div>
+    <div class="card relay-deploy-card">
+      <h3>部署命令</h3>
+      <p>在入口机装中转 / 反代服务。</p>
+      <p class="cmd-label">Windows PowerShell</p>
+      <pre><code id="relay-cmd-win"></code></pre>
+      <div class="actions">
+        <button class="btn" id="copy-relay-win" type="button">复制 Windows 版</button>
+        <span class="muted" id="copied-relay-win" hidden>已复制，去 PowerShell 粘贴回车，按提示输 SSH 密码。</span>
       </div>
-      <div class="card">
-        <h3>卸载（中转 + 反代全部）</h3>
-        <p>只删本项目装的服务和文件。</p>
-        <p class="cmd-label">Windows PowerShell</p>
-        <pre><code id="relay-uninstall-cmd-win"></code></pre>
-        <div class="actions">
-          <button class="btn" id="copy-relay-uninstall-win" type="button">复制 Windows 版</button>
-          <span class="muted" id="copied-relay-uninstall-win" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
-        </div>
-        <p class="cmd-label">Mac / Linux</p>
-        <pre><code id="relay-uninstall-cmd"></code></pre>
-        <div class="actions">
-          <button class="btn" id="copy-relay-uninstall" type="button">复制 Mac / Linux 版</button>
-          <span class="muted" id="copied-relay-uninstall" hidden>已复制，去本地电脑的终端粘贴回车。</span>
-        </div>
+      <p class="cmd-label">Mac / Linux</p>
+      <pre><code id="relay-cmd"></code></pre>
+      <div class="actions">
+        <button class="btn" id="copy-relay" type="button">复制 Mac / Linux 版</button>
+        <span class="muted" id="copied-relay" hidden>已复制，去本地电脑的终端粘贴回车，按提示输 SSH 密码。</span>
       </div>
-    </aside>
+      <details class="alt"><summary>主地址不通？展开备选命令（jsDelivr / raw / statically）</summary>
+      <div class="alt-row"><span class="alt-tag" title="备选一 · Windows PowerShell（jsDelivr 镜像）">一·Win·jsDelivr</span><pre><code id="relay-cmd-win-jsdelivr"></code></pre><button class="btn btn-mini" id="copy-relay-win-jsdelivr" type="button" aria-label="复制备选一 Windows 版（jsDelivr）">复制</button><span class="copied-note" id="copied-relay-win-jsdelivr" hidden>已复制，去 PowerShell 粘贴回车，按提示输 SSH 密码。</span></div>
+      <div class="alt-row"><span class="alt-tag" title="备选一 · Mac / Linux（jsDelivr 镜像）">一·Mac·jsDelivr</span><pre><code id="relay-cmd-jsdelivr"></code></pre><button class="btn btn-mini" id="copy-relay-jsdelivr" type="button" aria-label="复制备选一 Mac / Linux 版（jsDelivr）">复制</button><span class="copied-note" id="copied-relay-jsdelivr" hidden>已复制，去本地电脑的终端粘贴回车，按提示输 SSH 密码。</span></div>
+      <div class="alt-row"><span class="alt-tag" title="备选二 · Windows PowerShell（GitHub raw 镜像）">二·Win·GitHub raw</span><pre><code id="relay-cmd-win-raw"></code></pre><button class="btn btn-mini" id="copy-relay-win-raw" type="button" aria-label="复制备选二 Windows 版（GitHub raw）">复制</button><span class="copied-note" id="copied-relay-win-raw" hidden>已复制，去 PowerShell 粘贴回车，按提示输 SSH 密码。</span></div>
+      <div class="alt-row"><span class="alt-tag" title="备选二 · Mac / Linux（GitHub raw 镜像）">二·Mac·GitHub raw</span><pre><code id="relay-cmd-raw"></code></pre><button class="btn btn-mini" id="copy-relay-raw" type="button" aria-label="复制备选二 Mac / Linux 版（GitHub raw）">复制</button><span class="copied-note" id="copied-relay-raw" hidden>已复制，去本地电脑的终端粘贴回车，按提示输 SSH 密码。</span></div>
+      <div class="alt-row"><span class="alt-tag" title="备选三 · Windows PowerShell（statically 镜像）">三·Win·statically</span><pre><code id="relay-cmd-win-statically"></code></pre><button class="btn btn-mini" id="copy-relay-win-statically" type="button" aria-label="复制备选三 Windows 版（statically）">复制</button><span class="copied-note" id="copied-relay-win-statically" hidden>已复制，去 PowerShell 粘贴回车，按提示输 SSH 密码。</span></div>
+      <div class="alt-row"><span class="alt-tag" title="备选三 · Mac / Linux（statically 镜像）">三·Mac·statically</span><pre><code id="relay-cmd-statically"></code></pre><button class="btn btn-mini" id="copy-relay-statically" type="button" aria-label="复制备选三 Mac / Linux 版（statically）">复制</button><span class="copied-note" id="copied-relay-statically" hidden>已复制，去本地电脑的终端粘贴回车，按提示输 SSH 密码。</span></div>
+      </details>
+    </div>
+
+    <div class="card relay-uninstall-card">
+      <h3>卸载（中转 + 反代全部）</h3>
+      <p>只删本项目装的服务和文件。</p>
+      <p class="cmd-label">Windows PowerShell</p>
+      <pre><code id="relay-uninstall-cmd-win"></code></pre>
+      <div class="actions">
+        <button class="btn" id="copy-relay-uninstall-win" type="button">复制 Windows 版</button>
+        <span class="muted" id="copied-relay-uninstall-win" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
+      </div>
+      <p class="cmd-label">Mac / Linux</p>
+      <pre><code id="relay-uninstall-cmd"></code></pre>
+      <div class="actions">
+        <button class="btn" id="copy-relay-uninstall" type="button">复制 Mac / Linux 版</button>
+        <span class="muted" id="copied-relay-uninstall" hidden>已复制，去本地电脑的终端粘贴回车。</span>
+      </div>
+      <details class="alt"><summary>主地址不通？展开备选命令（jsDelivr / raw / statically）</summary>
+      <div class="alt-row"><span class="alt-tag" title="备选一 · Windows PowerShell（jsDelivr 镜像）">一·Win·jsDelivr</span><pre><code id="relay-uninstall-cmd-win-jsdelivr"></code></pre><button class="btn btn-mini" id="copy-relay-uninstall-win-jsdelivr" type="button" aria-label="复制备选一 Windows 版（jsDelivr）">复制</button><span class="copied-note" id="copied-relay-uninstall-win-jsdelivr" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span></div>
+      <div class="alt-row"><span class="alt-tag" title="备选一 · Mac / Linux（jsDelivr 镜像）">一·Mac·jsDelivr</span><pre><code id="relay-uninstall-cmd-jsdelivr"></code></pre><button class="btn btn-mini" id="copy-relay-uninstall-jsdelivr" type="button" aria-label="复制备选一 Mac / Linux 版（jsDelivr）">复制</button><span class="copied-note" id="copied-relay-uninstall-jsdelivr" hidden>已复制，去本地电脑的终端粘贴回车。</span></div>
+      <div class="alt-row"><span class="alt-tag" title="备选二 · Windows PowerShell（GitHub raw 镜像）">二·Win·GitHub raw</span><pre><code id="relay-uninstall-cmd-win-raw"></code></pre><button class="btn btn-mini" id="copy-relay-uninstall-win-raw" type="button" aria-label="复制备选二 Windows 版（GitHub raw）">复制</button><span class="copied-note" id="copied-relay-uninstall-win-raw" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span></div>
+      <div class="alt-row"><span class="alt-tag" title="备选二 · Mac / Linux（GitHub raw 镜像）">二·Mac·GitHub raw</span><pre><code id="relay-uninstall-cmd-raw"></code></pre><button class="btn btn-mini" id="copy-relay-uninstall-raw" type="button" aria-label="复制备选二 Mac / Linux 版（GitHub raw）">复制</button><span class="copied-note" id="copied-relay-uninstall-raw" hidden>已复制，去本地电脑的终端粘贴回车。</span></div>
+      <div class="alt-row"><span class="alt-tag" title="备选三 · Windows PowerShell（statically 镜像）">三·Win·statically</span><pre><code id="relay-uninstall-cmd-win-statically"></code></pre><button class="btn btn-mini" id="copy-relay-uninstall-win-statically" type="button" aria-label="复制备选三 Windows 版（statically）">复制</button><span class="copied-note" id="copied-relay-uninstall-win-statically" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span></div>
+      <div class="alt-row"><span class="alt-tag" title="备选三 · Mac / Linux（statically 镜像）">三·Mac·statically</span><pre><code id="relay-uninstall-cmd-statically"></code></pre><button class="btn btn-mini" id="copy-relay-uninstall-statically" type="button" aria-label="复制备选三 Mac / Linux 版（statically）">复制</button><span class="copied-note" id="copied-relay-uninstall-statically" hidden>已复制，去本地电脑的终端粘贴回车。</span></div>
+      </details>
+    </div>
     <section id="explain" class="card explain-card note-box">
       <h2>注意</h2>
       <ol class="steps">
@@ -685,6 +718,12 @@ var CF_SH_URLS = [
   "https://raw.githubusercontent.com/XWF8188/edgeIP-forge/main/scripts/relay.sh",
   "https://cdn.statically.io/gh/XWF8188/edgeIP-forge/main/scripts/relay.sh"
 ];
+var CF_SH_MIRRORS = {
+  edge: CF_SH_URLS[0],
+  jsdelivr: CF_SH_URLS[1],
+  raw: CF_SH_URLS[2],
+  statically: CF_SH_URLS[3]
+};
 var CF_RAW_PY = CF_PY_URLS[2];
 var CF_RAW_SH = CF_SH_URLS[2];
 var CF_REGIONS = ["jp", "kr", "hk", "tw", "sg", "nl", "de", "us"];
@@ -790,12 +829,13 @@ function cfDownloadAndRun(win, runCmd, mirror) {
   return "curl -fsSL " + url + " -o cf-best.py && " + runCmd;
 }
 
-/* 中转部署远程命令：入口机上只从 edge.weibreeze.com 下载 relay.sh，
-   主地址不通时把地址换成镜像（页面有说明）。先下到临时文件、成功才执行
-   （直接管道时下载失败会喂给 sh 空输入、静默假成功）；
-   退出码透传，临时文件用完删除。 */
-function cfRelayRemote(env) {
-  return 't=$(mktemp); curl -fsSL ' + CF_SH_URLS[0] + ' -o "$t" && env ' + env
+/* 中转部署远程命令：入口机上下载 relay.sh，只用一个下载地址（默认主地址
+   edge.weibreeze.com，mirror 选备选镜像，页面自动生成备选命令）。
+   先下到临时文件、成功才执行（直接管道时下载失败会喂给 sh 空输入、
+   静默假成功）；退出码透传，临时文件用完删除。 */
+function cfRelayRemote(env, mirror) {
+  var url = CF_SH_MIRRORS[cfTrim(mirror).toLowerCase()] || CF_SH_MIRRORS.edge;
+  return 't=$(mktemp); curl -fsSL ' + url + ' -o "$t" && env ' + env
     + ' sh "$t"; r=$?; rm -f "$t"; exit $r';
 }
 
@@ -847,7 +887,7 @@ function buildRelayCommand(opts) {
     + " EF_TARGET=" + cfShellQuote(target)
     + " EF_TARGET_PORT=" + cfShellQuote(cfPort(opts.targetPort, 443))
     + " EF_PROTOCOL=" + cfShellQuote(protocol);
-  var remote = cfRelayRemote(env);
+  var remote = cfRelayRemote(env, opts.mirror);
   if (cfIsWindows(opts)) {
     /* PowerShell 双引号会展开 $/反引号且 \" 不是转义符：远程命令整体用
        PS 单引号包裹（内部单引号翻倍），原样传给远程 sh */
@@ -863,7 +903,7 @@ function buildRelayUninstallCommand(opts) {
   opts = opts || {};
   var ip = cfTrim(opts.ip);
   if (!ip) return "";
-  var remote = cfRelayRemote("ACTION=uninstall");
+  var remote = cfRelayRemote("ACTION=uninstall", opts.mirror);
   if (cfIsWindows(opts)) {
     return "ssh -p " + cfPort(opts.sshPort, 22) + " root@" + cfSshTarget(ip, true)
       + " " + cfPsQuote(remote);
@@ -1008,7 +1048,8 @@ var CFForge = {
   PHONE_REGION_UNKNOWN: CF_PHONE_REGION_UNKNOWN,
   clampInt: cfClampInt,
   buildPhoneCommand: buildPhoneCommand,
-  PHONE_MIRRORS: CF_PHONE_MIRRORS
+  PHONE_MIRRORS: CF_PHONE_MIRRORS,
+  SH_MIRRORS: CF_SH_MIRRORS
 };
 if (typeof window !== "undefined") window.CFForge = CFForge;
 if (typeof module !== "undefined" && module.exports) module.exports = CFForge;
@@ -1171,6 +1212,36 @@ if (typeof document !== "undefined") {
       $("copied-relay-win").hidden = true;
       $("copied-relay-uninstall").hidden = true;
       $("copied-relay-uninstall-win").hidden = true;
+      /* 备选命令：主地址不通时换镜像，参数已按表单自动填好，复制即用 */
+      ["jsdelivr", "raw", "statically"].forEach(function (mirror) {
+        var altOpts = {
+          kind: kind, ip: ip, sshPort: val("relay-ssh-port"),
+          listenPort: relayOpts.listenPort, targetHost: target,
+          targetPort: relayOpts.targetPort, mode: val("relay-mode"),
+          mirror: mirror
+        };
+        var alt = CFForge.buildRelayCommand(altOpts);
+        altOpts.platform = "windows";
+        var altWin = CFForge.buildRelayCommand(altOpts);
+        $("relay-cmd-" + mirror).textContent = alt || relayPlaceholder;
+        $("relay-cmd-win-" + mirror).textContent = altWin || relayPlaceholder;
+        $("copy-relay-" + mirror).disabled = !alt;
+        $("copy-relay-win-" + mirror).disabled = !altWin;
+        $("copied-relay-" + mirror).hidden = true;
+        $("copied-relay-win-" + mirror).hidden = true;
+        var unAlt = CFForge.buildRelayUninstallCommand({
+          ip: ip, sshPort: val("relay-ssh-port"), mirror: mirror
+        });
+        var unAltWin = CFForge.buildRelayUninstallCommand({
+          ip: ip, sshPort: val("relay-ssh-port"), platform: "windows", mirror: mirror
+        });
+        $("relay-uninstall-cmd-" + mirror).textContent = unAlt || uninstallPlaceholder;
+        $("relay-uninstall-cmd-win-" + mirror).textContent = unAltWin || uninstallPlaceholder;
+        $("copy-relay-uninstall-" + mirror).disabled = !unAlt;
+        $("copy-relay-uninstall-win-" + mirror).disabled = !unAltWin;
+        $("copied-relay-uninstall-" + mirror).hidden = true;
+        $("copied-relay-uninstall-win-" + mirror).hidden = true;
+      });
     }
 
 
@@ -1216,6 +1287,12 @@ if (typeof document !== "undefined") {
     bindCopy("copy-relay-win", "relay-cmd-win", "copied-relay-win");
     bindCopy("copy-relay-uninstall", "relay-uninstall-cmd", "copied-relay-uninstall");
     bindCopy("copy-relay-uninstall-win", "relay-uninstall-cmd-win", "copied-relay-uninstall-win");
+    ["jsdelivr", "raw", "statically"].forEach(function (mirror) {
+      bindCopy("copy-relay-" + mirror, "relay-cmd-" + mirror, "copied-relay-" + mirror);
+      bindCopy("copy-relay-win-" + mirror, "relay-cmd-win-" + mirror, "copied-relay-win-" + mirror);
+      bindCopy("copy-relay-uninstall-" + mirror, "relay-uninstall-cmd-" + mirror, "copied-relay-uninstall-" + mirror);
+      bindCopy("copy-relay-uninstall-win-" + mirror, "relay-uninstall-cmd-win-" + mirror, "copied-relay-uninstall-win-" + mirror);
+    });
 
     document.querySelectorAll("input, select").forEach(function (el) {
       el.addEventListener("input", render);
