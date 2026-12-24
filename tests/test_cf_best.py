@@ -64,8 +64,9 @@ class TestReport(unittest.TestCase):
         self.assertIn("无落点", md)               # 香港/荷兰/德国/美国无数据
         self.assertIn("其它落点", md)             # BKK 如实列出
         self.assertIn("BKK", md)
-        # 日本内按速度降序：KIX 90Mbps 排在 NRT 50Mbps 前
+        # 日本内按延迟从低到高：KIX 60ms 排在 NRT 80ms 前
         self.assertLess(md.index("104.16.1.2"), md.index("104.16.1.1"))
+        self.assertIn("排名：按延迟 ms 从低到高", md)
 
     def test_manual_replace_instructions(self):
         md = cf.build_report(self.fake(), ["jp"], 3, "联通", "t.example.com")
@@ -100,7 +101,7 @@ class TestDistributionAndFallback(unittest.TestCase):
         md = cf.build_report(self.fake(), ["tw"], 3, "电信", "et.example.io")
         self.assertIn("无落点", md)
         self.assertIn("备选（台湾无落点时先用这些）", md)
-        # 备选按下载速度优先：HKG 100Mbps 在 KIX 60Mbps 前，且标注实际地区
+        # 备选按延迟从低到高：HKG 45ms 在 KIX 65ms 前，且标注实际地区
         self.assertLess(md.index("104.16.2.4"), md.index("104.16.2.3"))
         self.assertIn("| 104.16.2.4:443 | HKG | 香港 | 45 | 100.0 |", md)
         # keep=3 只给 3 个备选，延迟最高的 BKK 不进备选表
@@ -276,10 +277,12 @@ class TestPorts(unittest.TestCase):
                              ports=[443, 2053, 8443])
         self.assertIn("测速端口：443,2053,8443", md)
         self.assertIn("| IP:端口 |", md)
-        # 同一 IP 只留最佳端口进主榜，其余端口行后标注
+        # 一行一个 IP:端口：同 IP 两端口各占一行，延迟低的 8443 在前，无备注列
         self.assertIn("104.16.3.1:8443", md)
-        self.assertNotIn("104.16.3.1:443", md)
-        self.assertIn("同 IP 其它端口: 443(80ms)", md)
+        self.assertIn("104.16.3.1:443", md)
+        self.assertLess(md.index("104.16.3.1:8443"), md.index("104.16.3.1:443"))
+        self.assertNotIn("备注", md)
+        self.assertNotIn("同 IP 其它端口", md)
         # 落点分布按组合计数：日本 2 个组合
         self.assertIn("落点分布（确认落点 3 个组合）", md)
         self.assertIn("| 日本 | 2 | NRT 2 |", md)
@@ -298,7 +301,7 @@ class TestPorts(unittest.TestCase):
         self.assertEqual(len(targets), 2)  # 同 IP 不同端口不去重
 
 
-class TestDedupeByIp(unittest.TestCase):
+class TestRankRows(unittest.TestCase):
     def wen_japan(self):
         # Wen 实测形态：日本同一 IP 六个端口 + 另一个日本 IP + 新加坡
         rows = [
@@ -321,19 +324,21 @@ class TestDedupeByIp(unittest.TestCase):
         ]
         return rows
 
-    def test_region_ranking_one_row_per_ip(self):
+    def test_region_ranking_one_row_per_combo(self):
         md = cf.build_report(self.wen_japan(), ["jp"], 5, "电信",
                              "et.example.io", ports=[443, 2053, 2083, 2087, 2096, 8443])
         jp = md.split("## 日本")[1].split("##")[0]
-        # keep=5 指不同 IP 个数：日本只有 2 个 IP，主榜 2 行
-        self.assertEqual(jp.count("172.64.53.190"), 1)
-        self.assertIn("172.64.53.190:2053", jp)   # 速度最快的端口进榜
-        self.assertIn("104.16.9.9:443", jp)       # 备选 IP 不再被挤掉
-        # 其余端口行后标注，带延迟
-        self.assertIn("同 IP 其它端口: 2083(77ms) 8443(42ms) 2096(42ms) "
-                      "2087(78ms) 443(45ms)", jp)
+        # keep=5 指保留行数：一行一个 IP:端口，同 IP 不同端口各占一行
+        # 延迟序：8443(42) 2096(42,速度略低) 443(45) 2053(55) 104.16.9.9(60)
+        self.assertEqual(jp.count("172.64.53.190"), 4)
+        order = ["172.64.53.190:8443", "172.64.53.190:2096",
+                 "172.64.53.190:443", "172.64.53.190:2053", "104.16.9.9:443"]
+        self.assertEqual([jp.index(x) for x in order],
+                         sorted(jp.index(x) for x in order))
+        self.assertNotIn("备注", jp)
+        self.assertNotIn("同 IP 其它端口", jp)
 
-    def test_dedupe_best_by_speed_then_latency(self):
+    def test_rank_rows_latency_then_speed(self):
         rows = [
             {"ip": "1.1.1.1", "port": 443, "colo": "NRT",
              "latency_ms": 40, "speed_mbps": None},
@@ -341,24 +346,30 @@ class TestDedupeByIp(unittest.TestCase):
              "latency_ms": 90, "speed_mbps": 20},
             {"ip": "1.1.1.1", "port": 2053, "colo": "NRT",
              "latency_ms": 50, "speed_mbps": 20},
+            {"ip": "2.2.2.2", "port": 443, "colo": "NRT",
+             "latency_ms": 50, "speed_mbps": 80},
         ]
-        entries = cf.dedupe_by_ip(rows)
-        self.assertEqual(len(entries), 1)
-        # 有测速优先于无测速；同速度延迟低的胜
-        self.assertEqual(entries[0][0]["port"], 2053)
-        self.assertEqual([r["port"] for r in entries[0][1]], [8443, 443])
+        ranked = cf.rank_rows(rows)
+        # 延迟低者前（无测速的 40ms 也排第一）；延迟相同速度高者前
+        self.assertEqual([(r["ip"], r["port"]) for r in ranked],
+                         [("1.1.1.1", 443), ("2.2.2.2", 443),
+                          ("1.1.1.1", 2053), ("1.1.1.1", 8443)])
+        self.assertEqual(len(cf.rank_rows(rows, keep=2)), 2)  # keep 指行数
 
-    def test_fallback_dedupes_by_ip(self):
+    def test_fallback_one_row_per_combo(self):
         md = cf.build_report(self.wen_japan(), ["tw"], 3, "电信",
                              "et.example.io")
         fb = md.split("备选（")[1].split("##")[0]
-        self.assertEqual(fb.count("172.64.53.190"), 1)
-        self.assertIn("同 IP 其它端口:", fb)
-        # keep=3 给 3 个不同 IP
-        self.assertIn("104.16.9.9", fb)
-        self.assertIn("162.159.17.0", fb)
+        # keep=3 指 3 行：全场延迟最低三行是同 IP 的 8443/2096/443
+        self.assertEqual(fb.count("172.64.53.190"), 3)
+        order = ["172.64.53.190:8443", "172.64.53.190:2096",
+                 "172.64.53.190:443"]
+        self.assertEqual([fb.index(x) for x in order],
+                         sorted(fb.index(x) for x in order))
+        self.assertNotIn("备注", fb)
+        self.assertNotIn("同 IP 其它端口", fb)
 
-    def test_speed_targets_prefer_distinct_ips(self):
+    def test_speed_targets_lowest_latency_combos(self):
         rows = [{"ip": "172.64.53.190", "port": p, "colo": "NRT",
                  "latency_ms": 40 + i, "speed_mbps": None}
                 for i, p in enumerate([443, 2053, 2083, 2087, 2096, 8443])]
@@ -367,9 +378,9 @@ class TestDedupeByIp(unittest.TestCase):
                  for i in range(6)]
         targets = cf.select_speed_targets(rows, ["jp"], 3)
         ips = [r["ip"] for r in targets]
-        # 候选名额 keep*2=6，先给不同 IP，不被同 IP 六端口占满
-        self.assertEqual(len(set(ips)), 6)
-        self.assertEqual(ips.count("172.64.53.190"), 1)
+        # 候选名额 keep*2=6，按延迟取组合：同 IP 六端口延迟最低，全进候选
+        self.assertEqual(len(ips), 6)
+        self.assertEqual(ips.count("172.64.53.190"), 6)
 
 
 class TestVersion(unittest.TestCase):
@@ -420,12 +431,14 @@ class TestJsonAndMerge(unittest.TestCase):
         self.assertEqual(decoded["ports"], [443, 2053, 8443])
         self.assertEqual(decoded["distribution"][0]["region"], "jp")
         self.assertEqual(decoded["distribution"][0]["colos"], {"NRT": 2})
-        jp = decoded["rankings"]["jp"][0]
-        self.assertEqual(jp["address"], "172.64.53.190:2053")
-        self.assertEqual(jp["colo"], "NRT")
-        self.assertEqual(jp["latency_ms"], 55)
-        self.assertEqual(jp["speed_mbps"], 47.9)
-        self.assertEqual(jp["other_ports"][0]["port"], 8443)
+        # 一行一个 IP:端口，按延迟排：8443(42ms) 第一、2053(55ms) 第二
+        jp = decoded["rankings"]["jp"]
+        self.assertEqual([e["address"] for e in jp],
+                         ["172.64.53.190:8443", "172.64.53.190:2053"])
+        self.assertEqual(jp[0]["colo"], "NRT")
+        self.assertEqual(jp[0]["latency_ms"], 42)
+        self.assertEqual(jp[0]["speed_mbps"], 27.6)
+        self.assertNotIn("other_ports", jp[0])
         self.assertEqual(decoded["missing_regions"], ["tw"])
         self.assertTrue(decoded["fallback"])
         self.assertEqual(decoded["fallback"][0]["actual_region"], "jp")
@@ -448,8 +461,8 @@ class TestJsonAndMerge(unittest.TestCase):
             now=datetime.datetime(2026, 12, 24, 13, 0, 0))
         self.assertIn("## 汇总：地区 × 运营商最佳组合", md)
         self.assertIn("| 地区 | 电信 | 联通 | 移动 | 其它 |", md)
-        self.assertIn("172.64.53.190:2053 NRT 55ms 47.9Mbps", md)
-        self.assertIn("104.16.8.8:2053 NRT 55ms 47.9Mbps", md)
+        self.assertIn("172.64.53.190:8443 NRT 42ms 27.6Mbps", md)  # 汇总取延迟最低行
+        self.assertIn("104.16.8.8:8443 NRT 42ms 27.6Mbps", md)
         self.assertLess(md.index("## 电信"), md.index("## 联通"))
         self.assertLess(md.index("## 联通"), md.index("## 移动"))
         self.assertLess(md.index("## 移动"), md.index("## 其它"))
@@ -474,7 +487,7 @@ class TestJsonAndMerge(unittest.TestCase):
         self.assertIn("2026-12-24 12:00:00", md)
         self.assertIn("old-telecom.json", md)
         summary = md.split("## 电信")[0]
-        self.assertIn("172.64.53.190:2053", summary)
+        self.assertIn("172.64.53.190:8443", summary)
         self.assertNotIn("104.16.1.1", summary)
 
     def test_load_and_main_merge_files(self):

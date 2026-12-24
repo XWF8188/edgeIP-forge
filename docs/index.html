@@ -219,7 +219,7 @@
   </div>
   <p class="lead">给 Cloudflare Tunnel 节点（XHTTP / WS）找快的入口 IP：脚本在你本地电脑上
     扫 CF 官方 IP 段，查每个 IP 实际落到哪个机房，按地区分组测延迟和速度，
-    每地区保留最快的几个，输出优选 IP 名单，你把现有节点行的地址换成优选 IP 即可。</p>
+    每地区保留延迟最低的几行（一行一个 IP:端口），输出优选 IP 名单，你把现有节点行的地址换成优选 IP 即可。</p>
   <div class="layout">
     <div class="card">
       <form id="form-cf" autocomplete="off">
@@ -281,13 +281,13 @@
             <strong>默认六个全勾全测</strong>（电脑版抽样 600×6=3600 个组合；
             手机脚本版自动下调抽样防发热）。想测快点就取消勾选只留 443；
             报告排名带 IP:端口，节点行端口填测出的那个，SNI 不变。
-            地区全开、运营商电信、保留 3 个、端口全测都是脚本默认值，
+            地区全开、运营商电信、保留 3 行、端口全测都是脚本默认值，
             命令里自动省略，只剩域名一项。</p>
         </fieldset>
         <div class="row">
-          <div class="field"><label for="cf-keep">每地区保留 IP 个数</label>
+          <div class="field"><label for="cf-keep">每地区保留行数</label>
             <input id="cf-keep" type="number" value="3" min="1" max="20">
-            <p class="hint">每地区留最快的几个。留 3 个够轮换，留太多只是多几行用不上的。</p></div>
+            <p class="hint">每地区留延迟最低的几行，一行一个 IP:端口（同 IP 不同端口各占一行）。留 3 行够轮换。</p></div>
         </div>
       </form>
     </div>
@@ -805,7 +805,7 @@ function cfPortsArg(opts, win) {
   return " --ports " + cfQuoteFor(win, ports.join(","));
 }
 /* 与脚本默认值相同的参数一律省略，让命令最短：
-   运营商电信、地区八个全开、每地区保留 3 个、六端口全测都是默认；
+   运营商电信、地区八个全开、每地区保留 3 行、六端口全测都是默认；
    用户改了哪项，命令才带哪项。 */
 function cfDefaultArgs(opts, win) {
   var out = "";

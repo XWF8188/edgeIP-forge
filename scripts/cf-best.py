@@ -46,7 +46,7 @@ import sys
 import time
 import urllib.request
 
-__version__ = "0.1.8"
+__version__ = "0.1.9"
 
 # ---------------------------------------------------------------------------
 # 基础数据
@@ -163,7 +163,7 @@ def expand_combos(ips, ports):
 def fetch_cf_ranges(timeout=5):
     """尝试从 CF 官网更新 IP 段，失败用内置列表。返回 (ranges, 来源说明)。"""
     try:
-        req = urllib.request.Request(CF_RANGES_URL, headers={"User-Agent": "cf-best/0.1.8"})
+        req = urllib.request.Request(CF_RANGES_URL, headers={"User-Agent": "cf-best/0.1.9"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             text = resp.read().decode("utf-8", "replace")
         ranges = []
@@ -220,7 +220,7 @@ def https_get_via_ip(ip, host, path, timeout=6.0, max_bytes=65536, port=443):
     raw = socket.create_connection((ip, port), timeout=timeout)
     try:
         with ctx.wrap_socket(raw, server_hostname=host) as tls:
-            req = ("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: cf-best/0.1.8\r\n"
+            req = ("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: cf-best/0.1.9\r\n"
                    "Accept: */*\r\nConnection: close\r\n\r\n" % (path, host))
             tls.sendall(req.encode("ascii"))
             chunks = []
@@ -284,7 +284,7 @@ def download_speed(ip, nbytes=5_000_000, timeout=10.0, port=443):
         with ctx.wrap_socket(raw, server_hostname=SPEED_HOST) as tls:
             tls.settimeout(timeout)
             req = ("GET /__down?bytes=%d HTTP/1.1\r\nHost: %s\r\n"
-                   "User-Agent: cf-best/0.1.8\r\nConnection: close\r\n\r\n"
+                   "User-Agent: cf-best/0.1.9\r\nConnection: close\r\n\r\n"
                    % (nbytes, SPEED_HOST))
             tls.sendall(req.encode("ascii"))
             header_done = False
@@ -397,30 +397,15 @@ def run_cf_scan(args):
     return results, notes
 
 
-def _pick_diverse(rows, limit):
-    """按延迟挑测速候选，优先不同 IP：第一轮每 IP 只取延迟最低的端口，
-    名额还有剩再补同 IP 的其它端口。避免同一 IP 的六个端口占满候选、
-    别的 IP 没机会测速进榜。"""
-    ordered = sorted(rows, key=lambda x: x["latency_ms"])
-    picked, seen_ips = [], set()
-    for r in ordered:
-        if len(picked) >= limit:
-            break
-        if r["ip"] not in seen_ips:
-            seen_ips.add(r["ip"])
-            picked.append(r)
-    if len(picked) < limit:
-        chosen = {(r["ip"], r.get("port", 443)) for r in picked}
-        for r in ordered:
-            if len(picked) >= limit:
-                break
-            if (r["ip"], r.get("port", 443)) not in chosen:
-                picked.append(r)
-    return picked
+def _pick_lowest_latency(rows, limit):
+    """按延迟挑测速候选：取延迟最低的 limit 个 IP×端口组合，
+    同一 IP 的不同端口各算一个（与报告一行一个 IP:端口一致，
+    保证榜上每行都有下载测速值）。"""
+    return sorted(rows, key=lambda x: x["latency_ms"])[:limit]
 
 
 def select_speed_targets(results, regions, keep):
-    """下载测速候选：勾选地区（及「其它」）每区 keep*2 个组合（优先不同 IP）；
+    """下载测速候选：勾选地区（及「其它」）每区 keep*2 个组合（延迟最低）；
     勾选地区有无落点的，再补全场 keep*2 个作备选，避免测速 0 个。"""
     wanted = set(regions)
     by_region = {}
@@ -430,13 +415,13 @@ def select_speed_targets(results, regions, keep):
     seen = set()
     for key, rows in by_region.items():
         if key in wanted or key == "other":
-            for r in _pick_diverse(rows, keep * 2):
+            for r in _pick_lowest_latency(rows, keep * 2):
                 combo = (r["ip"], r.get("port", 443))
                 if combo not in seen:
                     seen.add(combo)
                     targets.append(r)
     if any(not by_region.get(k) for k in wanted):
-        for r in _pick_diverse(results, keep * 2):
+        for r in _pick_lowest_latency(results, keep * 2):
             combo = (r["ip"], r.get("port", 443))
             if combo not in seen:
                 seen.add(combo)
@@ -463,39 +448,22 @@ def landing_distribution(results):
 
 
 def sort_key(row):
-    """有测速的按速度降序优先，其次延迟升序。"""
-    speed = row.get("speed_mbps")
-    return (0, -speed, row["latency_ms"]) if speed else (1, 0, row["latency_ms"])
+    """按延迟 ms 从低到高排名；延迟相同再比下载速度，高者靠前
+    （无测速数据按 0 处理）。主榜、备选、其它落点共用这一把尺，
+    延迟数字从上到下单调递增，不会忽高忽低。"""
+    return (row["latency_ms"], -(row.get("speed_mbps") or 0))
 
 
-def dedupe_by_ip(rows):
-    """同一 IP 只留表现最好的一个端口进主榜（下载速度优先、延迟次之），
-    其余端口作附注。返回 [(最佳行, [同 IP 其它端口行...]), ...]，按最佳行排名。
-    keep 数量因此指不同 IP 个数，不会被同一 IP 的多端口占满。"""
-    groups = {}
-    for r in sorted(rows, key=sort_key):
-        groups.setdefault(r["ip"], []).append(r)
-    entries = [(g[0], g[1:]) for g in groups.values()]
-    entries.sort(key=lambda e: sort_key(e[0]))
-    return entries
-
-
-def other_ports_note(others):
-    """同 IP 其它端口附注，如「同 IP 其它端口: 2096(42ms) 2053(55ms)」。"""
-    if not others:
-        return ""
-    return "同 IP 其它端口: " + " ".join(
-        "%d(%.0fms)" % (r.get("port", 443), r["latency_ms"]) for r in others)
-
-
-def fallback_entries(results, keep):
-    """备选：实际落点里表现最好的 keep 个不同 IP（同 IP 只留最佳端口）。"""
-    return dedupe_by_ip(results)[:keep]
+def rank_rows(rows, keep=None):
+    """按延迟从低到高排名（延迟相同比下载速度）；一行一个 IP:端口，
+    同一 IP 的不同端口各占一行。keep 指保留行数。"""
+    ranked = sorted(rows, key=sort_key)
+    return ranked if keep is None else ranked[:keep]
 
 
 def fallback_rows(results, keep):
-    """备选最佳行（不含同 IP 其它端口附注）。"""
-    return [r for r, _others in fallback_entries(results, keep)]
+    """备选：实际落点里延迟最低的 keep 行（一行一个 IP:端口）。"""
+    return rank_rows(results, keep)
 
 
 def row_addr(row):
@@ -523,9 +491,10 @@ def build_report(results, regions, keep, isp, domain, notes=None, now=None,
     out.append("- 运营商标签：%s" % isp)
     out.append("- 隧道域名：%s" % domain)
     if ports:
-        out.append("- 测速端口：%s（每地区同一 IP 只留最佳端口进榜、其余端口行后标注，落点分布按组合计数；"
+        out.append("- 测速端口：%s（一行一个 IP:端口、同一 IP 不同端口各占一行，落点分布按组合计数；"
                    "节点行端口填测出的那个，SNI 不变）"
                    % ",".join(str(x) for x in ports))
+    out.append("- 排名：按延迟 ms 从低到高，延迟相同下载速度高者靠前。")
     if not compact:
         out.append("- 说明：节点地址填优选 IP，SNI/Host 填隧道域名；"
                    "优选 IP 会失效，建议定期重测。")
@@ -561,16 +530,12 @@ def build_report(results, regions, keep, isp, domain, notes=None, now=None,
                        "可加大 --sample 重测，或换时段再测）。" % REGION_NAME[key])
             out.append("")
             continue
-        entries = dedupe_by_ip(rows)[:keep]
-        has_note = any(others for _r, others in entries)
-        out.append("| 排名 | IP:端口 | 机房 | 延迟 ms | 下载 Mbps |%s"
-                   % (" 备注 |" if has_note else ""))
-        out.append("|---|---|---|---|---|%s" % ("---|" if has_note else ""))
-        for i, (r, others) in enumerate(entries, 1):
+        out.append("| 排名 | IP:端口 | 机房 | 延迟 ms | 下载 Mbps |")
+        out.append("|---|---|---|---|---|")
+        for i, r in enumerate(rank_rows(rows, keep), 1):
             speed = "%.1f" % r["speed_mbps"] if r.get("speed_mbps") else "-"
-            note = (" %s |" % (other_ports_note(others) or "-")) if has_note else ""
-            out.append("| %d | %s | %s | %.0f | %s |%s"
-                       % (i, row_addr(r), r["colo"], r["latency_ms"], speed, note))
+            out.append("| %d | %s | %s | %.0f | %s |"
+                       % (i, row_addr(r), r["colo"], r["latency_ms"], speed))
         out.append("")
 
     missing = [k for k in ordered if not by_region.get(k)]
@@ -578,37 +543,29 @@ def build_report(results, regions, keep, isp, domain, notes=None, now=None,
         out.append("## 备选（%s无落点时先用这些）"
                    % "、".join(REGION_NAME[k] for k in missing))
         out.append("")
-        out.append("实际落点里表现最好的几个不同 IP（下载速度优先、延迟次之，"
-                   "同 IP 只留最佳端口），标注了实际地区，节点行换地址方法相同：")
+        out.append("实际落点里延迟最低的几行（按延迟从低到高排名，"
+                   "一行一个 IP:端口），标注了实际地区，节点行换地址方法相同：")
         out.append("")
-        entries = fallback_entries(results, keep)
-        has_note = any(others for _r, others in entries)
-        out.append("| IP:端口 | 机房 | 实际地区 | 延迟 ms | 下载 Mbps |%s"
-                   % (" 备注 |" if has_note else ""))
-        out.append("|---|---|---|---|---|%s" % ("---|" if has_note else ""))
-        for r, others in entries:
+        out.append("| IP:端口 | 机房 | 实际地区 | 延迟 ms | 下载 Mbps |")
+        out.append("|---|---|---|---|---|")
+        for r in fallback_rows(results, keep):
             speed = "%.1f" % r["speed_mbps"] if r.get("speed_mbps") else "-"
-            note = (" %s |" % (other_ports_note(others) or "-")) if has_note else ""
-            out.append("| %s | %s | %s | %.0f | %s |%s"
+            out.append("| %s | %s | %s | %.0f | %s |"
                        % (row_addr(r), r["colo"],
                           REGION_NAME[colo_region(r["colo"])],
-                          r["latency_ms"], speed, note))
+                          r["latency_ms"], speed))
         out.append("")
 
     other = by_region.get("other", [])
     if other:
         out.append("## 其它落点（如实列出）")
         out.append("")
-        entries = dedupe_by_ip(other)[:keep]
-        has_note = any(others for _r, others in entries)
-        out.append("| IP:端口 | 机房 | 延迟 ms | 下载 Mbps |%s"
-                   % (" 备注 |" if has_note else ""))
-        out.append("|---|---|---|---|%s" % ("---|" if has_note else ""))
-        for r, others in entries:
+        out.append("| IP:端口 | 机房 | 延迟 ms | 下载 Mbps |")
+        out.append("|---|---|---|---|")
+        for r in rank_rows(other, keep):
             speed = "%.1f" % r["speed_mbps"] if r.get("speed_mbps") else "-"
-            note = (" %s |" % (other_ports_note(others) or "-")) if has_note else ""
-            out.append("| %s | %s | %.0f | %s |%s"
-                       % (row_addr(r), r["colo"], r["latency_ms"], speed, note))
+            out.append("| %s | %s | %.0f | %s |"
+                       % (row_addr(r), r["colo"], r["latency_ms"], speed))
         out.append("")
 
     if compact:
@@ -644,7 +601,7 @@ def _json_number(value):
     return round(float(value), 2) if value is not None else None
 
 
-def _entry_json(row, others, rank=None, include_actual_region=False):
+def _entry_json(row, rank=None, include_actual_region=False):
     entry = {
         "ip": row["ip"],
         "port": int(row.get("port", 443)),
@@ -652,12 +609,6 @@ def _entry_json(row, others, rank=None, include_actual_region=False):
         "colo": (row.get("colo") or "").strip().upper(),
         "latency_ms": _json_number(row.get("latency_ms")),
         "speed_mbps": _json_number(row.get("speed_mbps")),
-        "other_ports": [
-            {"port": int(r.get("port", 443)),
-             "latency_ms": _json_number(r.get("latency_ms")),
-             "speed_mbps": _json_number(r.get("speed_mbps"))}
-            for r in others
-        ],
     }
     if rank is not None:
         entry = {"rank": rank, **entry}
@@ -672,7 +623,7 @@ def build_report_data(results, regions, keep, isp, domain, notes=None,
                       now=None, ports=None):
     """把一次 CF 优选结果整理成可 JSON 序列化的结构化报告。
 
-    与 Markdown 报告同源：落点分布、各地区去重排名、无落点备选和其它落点
+    与 Markdown 报告同源：落点分布、各地区排名（一行一个 IP:端口）、无落点备选和其它落点
     都保留，方便电信 / 联通 / 移动分别测完后合并归类。
     """
     now = now or datetime.datetime.now()
@@ -683,21 +634,20 @@ def build_report_data(results, regions, keep, isp, domain, notes=None,
 
     rankings = {}
     for key in selected:
-        entries = dedupe_by_ip(by_region.get(key, []))[:keep]
         rankings[key] = [
-            _entry_json(row, others, rank=i)
-            for i, (row, others) in enumerate(entries, 1)
+            _entry_json(row, rank=i)
+            for i, row in enumerate(rank_rows(by_region.get(key, []), keep), 1)
         ]
 
     missing = [key for key in selected if not by_region.get(key)]
     fallback = []
     if missing and results:
         fallback = [
-            _entry_json(row, others, include_actual_region=True)
-            for row, others in fallback_entries(results, keep)
+            _entry_json(row, include_actual_region=True)
+            for row in fallback_rows(results, keep)
         ]
 
-    other_entries = dedupe_by_ip(by_region.get("other", []))[:keep]
+    other_entries = rank_rows(by_region.get("other", []), keep)
     return {
         "schema_version": 1,
         "report_type": "cloudflare_best",
@@ -721,8 +671,8 @@ def build_report_data(results, regions, keep, isp, domain, notes=None,
         "missing_regions": missing,
         "fallback": fallback,
         "other": [
-            _entry_json(row, others, rank=i, include_actual_region=True)
-            for i, (row, others) in enumerate(other_entries, 1)
+            _entry_json(row, rank=i, include_actual_region=True)
+            for i, row in enumerate(other_entries, 1)
         ],
         "notes": list(notes or []),
     }
@@ -1093,7 +1043,7 @@ def parse_args(argv=None):
                    help="运营商标签：电信 / 联通 / 移动 / 其它（默认电信，只写进报告）")
     p.add_argument("--regions", default="jp,kr,hk,tw,sg,nl,de,us",
                    help="要看的地区，逗号分隔：jp,kr,hk,tw,sg,nl,de,us（默认全开，日本置顶）")
-    p.add_argument("--keep", type=int, default=3, help="每地区保留的不同 IP 个数（默认 3）")
+    p.add_argument("--keep", type=int, default=3, help="每地区保留行数，一行一个 IP:端口（默认 3）")
     p.add_argument("--ports", default="all",
                    help="要测的 CF HTTPS 端口，逗号分隔：443,2053,2083,2087,2096,8443"
                         "（默认六个全测；只测 443 写 --ports 443，耗时约 1/6）")
