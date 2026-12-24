@@ -71,6 +71,58 @@ class TestReport(unittest.TestCase):
         self.assertIn("改后地址：<优选 IP>", md)
         self.assertIn("SNI / Host：改前改后都是 t.example.com", md)
 
+class TestDistributionAndFallback(unittest.TestCase):
+    def fake(self):
+        # 模拟 Wen 实测形态：只勾台湾、实际落点在日本/香港/其它
+        return [
+            {"ip": "104.16.2.1", "colo": "NRT", "latency_ms": 70, "speed_mbps": 80},
+            {"ip": "104.16.2.2", "colo": "NRT", "latency_ms": 75, "speed_mbps": None},
+            {"ip": "104.16.2.3", "colo": "KIX", "latency_ms": 65, "speed_mbps": 60},
+            {"ip": "104.16.2.4", "colo": "HKG", "latency_ms": 45, "speed_mbps": 100},
+            {"ip": "104.16.2.5", "colo": "BKK", "latency_ms": 90, "speed_mbps": None},
+        ]
+
+    def test_distribution_counts_unselected_regions(self):
+        dist = cf.landing_distribution(self.fake())
+        self.assertEqual([(k, n) for k, n, _c in dist],
+                         [("jp", 3), ("hk", 1), ("other", 1)])
+        self.assertEqual(dist[0][2], [("NRT", 2), ("KIX", 1)])
+        md = cf.build_report(self.fake(), ["tw"], 3, "电信", "et.example.io")
+        self.assertIn("落点分布（确认落点 5 个组合）", md)
+        self.assertIn("| 日本 | 3 | NRT 2、KIX 1 |", md)
+        self.assertIn("| 香港 | 1 | HKG 1 |", md)
+        self.assertIn("| 其它 | 1 | BKK 1 |", md)
+
+    def test_fallback_when_selected_region_empty(self):
+        md = cf.build_report(self.fake(), ["tw"], 3, "电信", "et.example.io")
+        self.assertIn("无落点", md)
+        self.assertIn("备选（台湾无落点时先用这些）", md)
+        # 备选按延迟升序：HKG 45 在 KIX 65 前，且标注实际地区
+        self.assertLess(md.index("104.16.2.4"), md.index("104.16.2.3"))
+        self.assertIn("| 104.16.2.4:443 | HKG | 香港 | 45 | 100.0 |", md)
+        # keep=3 只给 3 个备选，延迟最高的 BKK 不进备选表
+        fallback_section = md.split("备选（")[1].split("##")[0]
+        self.assertNotIn("104.16.2.5", fallback_section)
+
+    def test_no_fallback_when_all_selected_have_landing(self):
+        md = cf.build_report(self.fake(), ["jp", "hk"], 3, "电信", "et.example.io")
+        self.assertNotIn("备选（", md)
+
+    def test_speed_targets_include_fallback(self):
+        targets = cf.select_speed_targets(self.fake(), ["tw"], 3)
+        ips = [r["ip"] for r in targets]
+        self.assertTrue(ips)  # 不再是 0 个候选
+        self.assertIn("104.16.2.4", ips)  # 全场延迟最低进测速
+        self.assertEqual(len(ips), len(set(ips)))  # 去重
+
+    def test_trace_fallback_note_wording(self):
+        note = cf.trace_fallback_note("et.example.io")
+        self.assertIn("不等于域名填错", note)
+        self.assertIn("节点本身用该域名能连通，名单可正常使用", note)
+        self.assertNotIn("未接入 Cloudflare", note)
+        self.assertNotIn("隧道域名填错", note)
+
+
 class TestPingParse(unittest.TestCase):
     def test_linux(self):
         avg, loss = cf.parse_ping_output(
@@ -126,8 +178,94 @@ class TestPhoneMode(unittest.TestCase):
                                   compact=True)
         self.assertIn("104.16.1.1", compact)
         self.assertIn("SNI/Host 保持 t.example.com", compact)
+        self.assertIn("104.16.1.1:443", compact)
         self.assertNotIn("怎么用这份名单", compact)
         self.assertLess(len(compact), len(full))
+
+
+class TestPorts(unittest.TestCase):
+    def test_parse_default_and_all(self):
+        self.assertEqual(cf.parse_ports("443"), [443])
+        self.assertEqual(cf.parse_ports(None), [443])
+        self.assertEqual(cf.parse_ports("all"), cf.CF_HTTPS_PORTS)
+        self.assertEqual(cf.CF_HTTPS_PORTS,
+                         [443, 2053, 2083, 2087, 2096, 8443])
+
+    def test_parse_custom_dedupe_canonical_order(self):
+        self.assertEqual(cf.parse_ports("8443,443,8443"), [443, 8443])
+        self.assertEqual(cf.parse_ports(" 2096 , 2053 "), [2053, 2096])
+        self.assertEqual(cf.parse_ports([8443, "443"]), [443, 8443])
+
+    def test_parse_invalid(self):
+        for bad in ["", "80", "443,9999", "abc", "443,,x"]:
+            with self.assertRaises(ValueError):
+                cf.parse_ports(bad)
+        with self.assertRaises(SystemExit):
+            cf.parse_args(["--domain", "t.example.com", "--ports", "80"])
+
+    def test_expand_combos(self):
+        self.assertEqual(
+            cf.expand_combos(["1.1.1.1", "2.2.2.2"], [443, 8443]),
+            [("1.1.1.1", 443), ("1.1.1.1", 8443),
+             ("2.2.2.2", 443), ("2.2.2.2", 8443)])
+
+    def test_args_ports(self):
+        a = cf.parse_args(["--domain", "t.example.com"])
+        self.assertEqual(a.ports, [443])
+        a = cf.parse_args(["--domain", "t.example.com", "--ports", "all"])
+        self.assertEqual(a.ports, cf.CF_HTTPS_PORTS)
+        self.assertEqual(a.sample, 600)  # 电脑版不下调抽样
+
+    def test_phone_multi_port_lowers_sample(self):
+        a = cf.parse_args(["--domain", "t.example.com", "--phone",
+                           "--ports", "all"])
+        self.assertEqual(a.sample, 40)  # 240/6，组合总数不变
+        self.assertEqual(a.sample_adjusted_from, 240)
+        a = cf.parse_args(["--domain", "t.example.com", "--phone",
+                           "--ports", "443,8443"])
+        self.assertEqual(a.sample, 120)
+        # 显式 --sample 优先，不下调
+        a = cf.parse_args(["--domain", "t.example.com", "--phone",
+                           "--ports", "all", "--sample", "300"])
+        self.assertEqual(a.sample, 300)
+        self.assertIsNone(a.sample_adjusted_from)
+        # 手机只测 443 不下调
+        a = cf.parse_args(["--domain", "t.example.com", "--phone"])
+        self.assertEqual(a.sample, 240)
+        self.assertIsNone(a.sample_adjusted_from)
+
+    def test_report_ranking_with_ports(self):
+        rows = [
+            {"ip": "104.16.3.1", "port": 443, "colo": "NRT",
+             "latency_ms": 80, "speed_mbps": 50},
+            {"ip": "104.16.3.1", "port": 8443, "colo": "NRT",
+             "latency_ms": 70, "speed_mbps": 90},
+            {"ip": "104.16.3.2", "port": 2053, "colo": "HKG",
+             "latency_ms": 45, "speed_mbps": 100},
+        ]
+        md = cf.build_report(rows, ["jp", "tw"], 3, "电信", "t.example.com",
+                             ports=[443, 2053, 8443])
+        self.assertIn("测速端口：443,2053,8443", md)
+        self.assertIn("| IP:端口 |", md)
+        # 同一 IP 两个端口是两个组合，都进排名，快的在前
+        self.assertLess(md.index("104.16.3.1:8443"),
+                        md.index("104.16.3.1:443"))
+        # 落点分布按组合计数：日本 2 个组合
+        self.assertIn("落点分布（确认落点 3 个组合）", md)
+        self.assertIn("| 日本 | 2 | NRT 2 |", md)
+        # 备选带端口与实际地区
+        self.assertIn("| 104.16.3.2:2053 | HKG | 香港 | 45 | 100.0 |", md)
+        self.assertIn("改后端口：<测出的端口>", md)
+
+    def test_speed_targets_dedupe_by_combo(self):
+        rows = [
+            {"ip": "104.16.4.1", "port": 443, "colo": "NRT",
+             "latency_ms": 80, "speed_mbps": None},
+            {"ip": "104.16.4.1", "port": 8443, "colo": "NRT",
+             "latency_ms": 70, "speed_mbps": None},
+        ]
+        targets = cf.select_speed_targets(rows, ["jp"], 3)
+        self.assertEqual(len(targets), 2)  # 同 IP 不同端口不去重
 
 
 if __name__ == "__main__":

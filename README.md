@@ -12,7 +12,12 @@
 - 扫描 Cloudflare 官方 IP 段，逐个测延迟，并通过 trace 接口确认落点机房；
 - 按地区分组排名，顺序为：日本（NRT / KIX，首选）、韩国（ICN）、香港（HKG）、台湾（TPE）、新加坡（SIN）、荷兰（AMS）、德国（FRA）、美国（LAX / SJC）；
 - 电信、联通分别测（同一 IP 在两条宽带上落点和延迟可能完全不同）；
-- 输出优选 IP 名单：把现有节点行的服务器地址换成优选 IP，SNI / Host 保持隧道域名，其余原样不动；
+- 端口可多选：CF 的 HTTPS 端口有 443 / 2053 / 2083 / 2087 / 2096 / 8443 六个，
+  不同端口在运营商处封锁 / 限速可能不同（443 被限速时换端口可能就快了）。
+  `--ports 443,8443` 选要测的端口，`--ports all` 六个全测（默认只测 443，
+  全测耗时约 6 倍）；每个 IP×端口组合分别测，报告排名带 IP:端口；
+- 输出优选名单：把现有节点行的服务器地址换成优选 IP、端口换成测出的端口
+  （分开填），SNI / Host 保持隧道域名，其余原样不动；
 - 你的源站在哪台 VPS 不影响优选名单——优选的是「你家到 Cloudflare 边缘」的这一段，几台隧道的节点共用同一份优选结果；
 - 手机关代理也能测：生成器页面有网页一键测（近似连接耗时，分不了地区），
   也有 a-Shell mini 脚本版（`cf-best.py --phone`，降并发防发热，地区分组完整），见教程「手机测速」一节。
@@ -64,15 +69,32 @@ edge-forge/
 2. 在项目目录运行优选脚本（`--domain` 填隧道域名，`--isp` 填当前宽带运营商，
    地区默认全开且日本置顶）：
 
+   Mac / Linux 终端：
+
    ```sh
    python3 scripts/cf-best.py --domain tunnel.example.com --isp 电信
    ```
 
-3. 从结果里挑延迟低、落点机房符合目标地区的 IP，把现有节点行的服务器地址
-   换成这个优选 IP（只改地址，SNI / Host 保持隧道域名，其余原样不动）：
+   Windows 打开 **PowerShell**（不要用 cmd；PowerShell 5.1 不支持 `&&` 分隔、
+   `curl` 是别名、`python3` 往往不存在），用生成器页面的 Windows 版命令，或：
+
+   ```powershell
+   curl.exe -fsSL https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py -o cf-best.py; py cf-best.py --domain 'tunnel.example.com' --isp 'telecom'
+   ```
+
+   没装 Python 的先到 python.org 装，安装时勾上 Add python.exe to PATH，
+   之后用 `py` 启动。
+
+   想连端口一起测就加 `--ports`：`--ports 443,8443` 只测这两个，
+   `--ports all` 六个 HTTPS 端口全测（耗时约 6 倍）。生成器页面模块一
+   也有端口多选，勾好自动带进命令。
+
+3. 从结果里挑延迟低、落点机房符合目标地区的 IP:端口，把现有节点行的服务器地址
+   换成优选 IP、端口换成测出的端口（SNI / Host 保持隧道域名，其余原样不动）：
 
    - 改前地址：`tunnel.example.com`
-   - 改后地址：`104.16.x.x`（优选 IP）
+   - 改后地址：`104.16.x.x`（优选 IP，报告里冒号前）
+   - 改后端口：报告里冒号后的端口（如 `8443`；测的 443 就填 443）
    - SNI / Host：改前改后都是 `tunnel.example.com`
 4. 晚高峰再测一轮确认，优选 IP 会失效，建议定期重测。
 
@@ -104,7 +126,7 @@ EF_MODE=relay EF_LISTEN=20000 EF_TARGET=203.0.113.10 EF_TARGET_PORT=443 EF_PROTO
 
 ## 本地运行方式
 
-- 优选模块：在本地电脑的终端里运行（需要能直连外网测速，测之前关代理）；
+- 优选模块：在本地电脑的终端里运行（需要能直连外网测速，测之前关代理；Windows 用 PowerShell 粘贴 Windows 版命令，不要用 cmd）；
 - 中转 / 反代模块：脚本文件拷到入口机上用 `sh` 运行，需要 root；
 - v0.1 不依赖任何在线服务，配置只存在本机（部署配置在入口机的 `/etc/edge-forge/`）。
 

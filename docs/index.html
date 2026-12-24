@@ -114,6 +114,7 @@
     transition:transform .18s,box-shadow .18s}
   .btn:hover{transform:translateY(-1px)}
   .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .cmd-label{font-weight:700;font-size:.82rem;color:var(--muted);margin:.75rem 0 0}
   .actions{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center;margin:.7rem 0 0}
   .muted{color:var(--muted)}
   .notice{border:1px solid var(--hover-line);background:var(--header);border-radius:13px;
@@ -260,6 +261,27 @@
           <p class="hint">地区指 IP 实际落到的 CF 机房位置，由运营商路由决定，
             某个地区在你网络下可能一个落点都没有，脚本会如实报告，不会拿别的地区凑数。</p>
         </fieldset>
+        <fieldset>
+          <legend>测速端口（可多选）</legend>
+          <div class="regions">
+            <label class="region"><input type="checkbox" name="cf-port" value="443" checked>
+              443 <code>默认</code></label>
+            <label class="region"><input type="checkbox" name="cf-port" value="2053">
+              2053</label>
+            <label class="region"><input type="checkbox" name="cf-port" value="2083">
+              2083</label>
+            <label class="region"><input type="checkbox" name="cf-port" value="2087">
+              2087</label>
+            <label class="region"><input type="checkbox" name="cf-port" value="2096">
+              2096</label>
+            <label class="region"><input type="checkbox" name="cf-port" value="8443">
+              8443</label>
+          </div>
+          <p class="hint">这六个是 Cloudflare 支持的 HTTPS 端口。同一 IP 不同端口，
+            在运营商处的封锁 / 限速可能不同，443 被限速时换个端口可能就快了。
+            每个 IP×端口组合分别测，<strong>六个全勾耗时约 6 倍</strong>；
+            报告排名带 IP:端口，节点行端口填测出的那个，SNI 不变。</p>
+        </fieldset>
         <div class="row">
           <div class="field"><label for="cf-keep">每地区保留个数</label>
             <input id="cf-keep" type="number" value="3" min="1" max="20">
@@ -270,16 +292,27 @@
     <aside class="side" aria-label="模块一生成的命令">
       <div class="card">
         <h3>本地运行命令</h3>
+        <p class="cmd-label">Windows PowerShell</p>
+        <pre><code id="cf-cmd-win"></code></pre>
+        <div class="actions">
+          <button class="btn" id="copy-cf-win" type="button">复制 Windows 版</button>
+          <span class="muted" id="copied-cf-win" hidden>已复制，去 PowerShell 粘贴回车。</span>
+        </div>
+        <p class="cmd-label">Mac / Linux</p>
         <pre><code id="cf-cmd"></code></pre>
         <div class="actions">
-          <button class="btn" id="copy-cf" type="button">复制命令</button>
+          <button class="btn" id="copy-cf" type="button">复制 Mac / Linux 版</button>
           <span class="muted" id="copied-cf" hidden>已复制，去本地电脑的终端粘贴回车。</span>
         </div>
-        <p class="hint">在本地电脑（你家里/办公室的 PC 或 Mac，不是 VPS；Windows 用 PowerShell / WSL，Mac / Linux 用终端）运行，
-          不是 SSH 到服务器。需要装有 Python 3。</p>
+        <p class="hint">在本地电脑（你家里/办公室的 PC 或 Mac，不是 VPS）运行，
+          不是 SSH 到服务器。Windows 打开 <strong>PowerShell</strong> 粘贴 Windows 版，
+          <strong>不要用 cmd</strong>；Mac / Linux 用终端粘贴对应版。
+          Windows 版用 <code>curl.exe</code> 下载、<code>py</code> 启动 Python；
+          没装 Python 的先到 python.org 装，安装时勾上 Add python.exe to PATH。</p>
         <div class="notice"><strong>先看清：</strong>命令里的脚本 URL 要等本项目发布到 GitHub 后才生效。
           本地版不用等下载链接——把项目里的 <code>scripts/cf-best.py</code> 拿到本地电脑上，
-          直接 <code>python3 cf-best.py --domain 你的域名 …</code> 运行，参数和上面生成的一样。</div>
+          Windows 在 PowerShell 里 <code>py cf-best.py --domain 你的域名 …</code>、
+          Mac / Linux <code>python3 cf-best.py --domain 你的域名 …</code> 运行，参数和上面生成的一样。</div>
       </div>
     </aside>
   </div>
@@ -291,9 +324,31 @@
         逐个发连接请求计时（每个测 2 次取快的那次），排出连接最快的几个。</p>
       <div class="notice"><strong>先说清限制：</strong>这是近似连接耗时——连的是 IP 本身，
         证书对不上会报错，但报错前花的时间就是连接+TLS 尝试的耗时，照样能比快慢。
-        浏览器读不到落点机房、测不了下载速度、<strong>分不了地区</strong>（不知道落日本还是香港）。
-        随手筛一批快 IP 够用；要按地区分组的准结果，用右边脚本版或电脑版。</div>
-      <div class="row" style="margin-top:.8rem">
+        浏览器读不到落点机房、测不了下载速度、<strong>分不了地区</strong>（不知道落日本还是香港）：
+        网页跨域读不到 Cloudflare 的落点信息（CORS 限制），直连 IP 又有证书对不上的问题，
+        所以结果表「地区」只能写未知；IP 归属地也不等于实际落点机房，不能拿来冒充地区。
+        随手筛一批快 IP 够用；要按地区分组的准结果，用右边脚本版或电脑版，脚本版能查地区。</div>
+      <fieldset style="margin-top:.8rem">
+        <legend>测速端口（可多选）</legend>
+        <div class="regions">
+          <label class="region"><input type="checkbox" name="phone-port" value="443" checked>
+            443 <code>默认</code></label>
+          <label class="region"><input type="checkbox" name="phone-port" value="2053">
+            2053</label>
+          <label class="region"><input type="checkbox" name="phone-port" value="2083">
+            2083</label>
+          <label class="region"><input type="checkbox" name="phone-port" value="2087">
+            2087</label>
+          <label class="region"><input type="checkbox" name="phone-port" value="2096">
+            2096</label>
+          <label class="region"><input type="checkbox" name="phone-port" value="8443">
+            8443</label>
+        </div>
+        <p class="hint">CF 的六个 HTTPS 端口，不同端口在运营商处封锁 / 限速可能不同。
+          选多个端口时抽样 IP 数会自动按端口数下调，总耗时不至于翻倍；
+          结果表显示实际 IP:端口。</p>
+      </fieldset>
+      <div class="row">
         <div class="field"><label for="phone-sample">抽样个数</label>
           <input id="phone-sample" type="number" value="200" min="50" max="500">
           <p class="hint">默认 200。抽越多越可能撞到快 IP，也越费时费流量。</p></div>
@@ -310,15 +365,17 @@
       <div id="phone-result" hidden>
         <p class="hint" id="phone-result-meta"></p>
         <table class="rank">
-          <thead><tr><th>排名</th><th>IP</th><th>近似连接耗时</th></tr></thead>
+          <thead><tr><th>排名</th><th>IP:端口</th><th>地区</th><th>近似连接耗时</th></tr></thead>
           <tbody id="phone-result-body"></tbody>
         </table>
         <div class="actions">
           <button class="btn" id="copy-phone-ips" type="button">一键复制 IP 名单</button>
-          <span class="muted" id="copied-phone-ips" hidden>已复制，一行一个 IP。</span>
+          <span class="muted" id="copied-phone-ips" hidden>已复制，一行一个 IP:端口。</span>
         </div>
-        <p class="hint">把节点行地址换成名单里的 IP 逐个试，SNI / Host 保持隧道域名；
-          实际用着最稳的留下。晚高峰再测一轮更准。</p>
+        <p class="hint">名单带测出的端口。往 Surge 节点行里填时
+          <strong>地址填 IP、端口填测出的那个（冒号后），分开填</strong>，
+          不要把 IP:端口整串填进地址栏；
+          SNI / Host 保持隧道域名。逐个试，实际用着最稳的留下。晚高峰再测一轮更准。</p>
       </div>
     </div>
 
@@ -333,10 +390,17 @@
         <li>等它跑完，报告直接显示在终端里，也会存成
           <code>cf-best-report-时间.md</code> 文件。</li>
       </ol>
+      <p class="cmd-label">Mac / Linux / a-Shell</p>
       <pre><code id="phone-cmd"></code></pre>
       <div class="actions">
         <button class="btn" id="copy-phone-cmd" type="button">复制手机版命令</button>
         <span class="muted" id="copied-phone-cmd" hidden>已复制，去 a-Shell mini 粘贴回车。</span>
+      </div>
+      <p class="cmd-label">Windows PowerShell（在电脑上跑手机模式时用）</p>
+      <pre><code id="phone-cmd-win"></code></pre>
+      <div class="actions">
+        <button class="btn" id="copy-phone-cmd-win" type="button">复制 Windows 版</button>
+        <span class="muted" id="copied-phone-cmd-win" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
       </div>
       <p class="hint">命令里的脚本 URL 发布到 GitHub 后生效；本地版把
         <code>scripts/cf-best.py</code> 传到手机后在 a-Shell mini 里
@@ -364,12 +428,20 @@
     <p>在本地电脑（你家里/办公室的 PC 或 Mac，不是 VPS）运行下面这条，脚本会测 DMIT 东京 / 香港 / 洛杉矶三个机房测试 IP
       在你当前网络下的延迟，帮你决定买哪个机房。运营商标签和模块一共用
       （当前：<strong id="dmit-isp-label">电信</strong>），电信、联通、移动分别在各自网络下测。</p>
+    <p class="cmd-label">Windows PowerShell</p>
+    <pre><code id="dmit-speed-cmd-win"></code></pre>
+    <div class="actions">
+      <button class="btn" id="copy-dmit-speed-win" type="button">复制 Windows 版</button>
+      <span class="muted" id="copied-dmit-speed-win" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
+    </div>
+    <p class="cmd-label">Mac / Linux</p>
     <pre><code id="dmit-speed-cmd"></code></pre>
     <div class="actions">
-      <button class="btn" id="copy-dmit-speed" type="button">复制测速命令</button>
+      <button class="btn" id="copy-dmit-speed" type="button">复制 Mac / Linux 版</button>
       <span class="muted" id="copied-dmit-speed" hidden>已复制，去本地电脑的终端粘贴回车。</span>
     </div>
-    <p class="hint">同样地，脚本 URL 发布到 GitHub 后生效；本地版直接
+    <p class="hint">同样地，脚本 URL 发布到 GitHub 后生效；本地版 Windows 在 PowerShell 里
+      <code>py cf-best.py --dmit --isp 标签</code>、Mac / Linux
       <code>python3 cf-best.py --dmit --isp 标签</code> 运行。</p>
   </div>
 
@@ -439,20 +511,34 @@
     <aside class="side" aria-label="模块二生成的命令">
       <div class="card">
         <h3>部署命令</h3>
+        <p class="cmd-label">Windows PowerShell</p>
+        <pre><code id="relay-cmd-win"></code></pre>
+        <div class="actions">
+          <button class="btn" id="copy-relay-win" type="button">复制 Windows 版</button>
+          <span class="muted" id="copied-relay-win" hidden>已复制，去 PowerShell 粘贴回车，按提示输 SSH 密码。</span>
+        </div>
+        <p class="cmd-label">Mac / Linux</p>
         <pre><code id="relay-cmd"></code></pre>
         <div class="actions">
-          <button class="btn" id="copy-relay" type="button">复制部署命令</button>
+          <button class="btn" id="copy-relay" type="button">复制 Mac / Linux 版</button>
           <span class="muted" id="copied-relay" hidden>已复制，去本地电脑的终端粘贴回车，按提示输 SSH 密码。</span>
         </div>
-        <p class="hint">在本地电脑粘贴运行，命令会 SSH 登录入口机部署。
+        <p class="hint">在本地电脑粘贴运行（Windows 用 PowerShell，不要用 cmd），命令会 SSH 登录入口机部署。
           脚本 URL 发布到 GitHub 后生效。</p>
       </div>
       <div class="card">
         <h3>卸载（中转 + 反代全部）</h3>
         <p>不用了就跑这条，只删本项目装的服务和文件，不碰机器上其他东西。</p>
+        <p class="cmd-label">Windows PowerShell</p>
+        <pre><code id="relay-uninstall-cmd-win"></code></pre>
+        <div class="actions">
+          <button class="btn" id="copy-relay-uninstall-win" type="button">复制 Windows 版</button>
+          <span class="muted" id="copied-relay-uninstall-win" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
+        </div>
+        <p class="cmd-label">Mac / Linux</p>
         <pre><code id="relay-uninstall-cmd"></code></pre>
         <div class="actions">
-          <button class="btn" id="copy-relay-uninstall" type="button">复制卸载命令</button>
+          <button class="btn" id="copy-relay-uninstall" type="button">复制 Mac / Linux 版</button>
           <span class="muted" id="copied-relay-uninstall" hidden>已复制，去本地电脑的终端粘贴回车。</span>
         </div>
       </div>
@@ -516,11 +602,25 @@
 var CF_RAW_PY = "https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py";
 var CF_RAW_SH = "https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/relay.sh";
 var CF_REGIONS = ["jp", "kr", "hk", "tw", "sg", "nl", "de", "us"];
+/* Cloudflare 支持的六个 HTTPS 端口；不同端口在运营商处封锁/限速可能不同 */
+var CF_PORTS = [443, 2053, 2083, 2087, 2096, 8443];
 var CF_ISPS = ["telecom", "unicom", "mobile", "other"];
 
 /* 单引号包裹转义：值里的单引号写成 '\''，其余字符在单引号内全部是字面量 */
 function cfShellQuote(v) {
   return "'" + String(v).replace(/'/g, "'\\''") + "'";
+}
+/* PowerShell 单引号包裹：值里的单引号写成两个单引号，其余字符全部是字面量
+   （$、反引号、双引号在 PS 单引号内都不展开） */
+function cfPsQuote(v) {
+  return "'" + String(v).replace(/'/g, "''") + "'";
+}
+/* platform: "windows" = PowerShell 5.1 兼容版；其余按 Unix（Mac/Linux/a-Shell） */
+function cfIsWindows(opts) {
+  return !!opts && cfTrim(opts.platform).toLowerCase() === "windows";
+}
+function cfQuoteFor(windows, v) {
+  return windows ? cfPsQuote(v) : cfShellQuote(v);
 }
 /* 已单引号包裹的字符串再嵌进本地双引号时，\ " $ ` 仍会被本地 shell 处理，先转义一层 */
 function cfDoubleQuoteEscape(s) {
@@ -555,33 +655,60 @@ function cfRegionList(regions) {
   return out;
 }
 
+/* 端口多选归一化：只认 CF 六个 HTTPS 端口，按官方顺序去重；空/全非法返回 [] */
+function cfPortList(ports) {
+  if (!ports) return [];
+  var list = Array.isArray(ports) ? ports : String(ports).split(",");
+  var seen = {}, out = [];
+  CF_PORTS.forEach(function (port) {
+    list.forEach(function (v) {
+      if (parseInt(v, 10) === port && !seen[port]) {
+        seen[port] = true; out.push(port);
+      }
+    });
+  });
+  return out;
+}
+/* --ports 参数：只测 443（默认）或没选时省略，其余生成 --ports '443,8443' */
+function cfPortsArg(opts, win) {
+  var ports = cfPortList(opts && opts.ports);
+  if (!ports.length || (ports.length === 1 && ports[0] === 443)) return "";
+  return " --ports " + cfQuoteFor(win, ports.join(","));
+}
+
 /* 模块一：CF 多地区优选命令。域名为空返回 ""，由页面显示提示。 */
 function buildCfCommand(opts) {
   opts = opts || {};
   var domain = cfTrim(opts.domain);
   if (!domain) return "";
+  var win = cfIsWindows(opts);
+  /* Windows PowerShell 5.1：没有 && 分隔符（用 ;），curl 是 Invoke-WebRequest
+     别名（必须写 curl.exe），python3 往往不存在（用 py 启动器） */
   var parts = [
-    "curl -fsSL " + CF_RAW_PY + " -o cf-best.py",
-    "python3 cf-best.py --domain " + cfShellQuote(domain)
-      + " --isp " + cfShellQuote(cfIsp(opts.isp))
+    (win ? "curl.exe" : "curl") + " -fsSL " + CF_RAW_PY + " -o cf-best.py",
+    (win ? "py" : "python3") + " cf-best.py --domain " + cfQuoteFor(win, domain)
+      + " --isp " + cfQuoteFor(win, cfIsp(opts.isp))
   ];
   var regions = cfRegionList(opts.regions);
-  if (regions.length) parts[1] += " --regions " + cfShellQuote(regions.join(","));
+  if (regions.length) parts[1] += " --regions " + cfQuoteFor(win, regions.join(","));
   parts[1] += " --keep " + cfKeep(opts.keep);
-  return parts.join(" && ");
+  parts[1] += cfPortsArg(opts, win);
+  return parts.join(win ? "; " : " && ");
 }
 
 /* 模块二①：DMIT 机房测速命令 */
 function buildDmitSpeedCommand(opts) {
   opts = opts || {};
-  return "curl -fsSL " + CF_RAW_PY + " -o cf-best.py"
-    + " && python3 cf-best.py --dmit --isp " + cfShellQuote(cfIsp(opts.isp));
+  var win = cfIsWindows(opts);
+  return (win ? "curl.exe" : "curl") + " -fsSL " + CF_RAW_PY + " -o cf-best.py"
+    + (win ? "; py" : " && python3") + " cf-best.py --dmit --isp "
+    + cfQuoteFor(win, cfIsp(opts.isp));
 }
 
 /* ssh 目标：安全字符（IP / 主机名）直接写，其余单引号包裹，防注入 */
-function cfSshTarget(ip) {
+function cfSshTarget(ip, windows) {
   ip = cfTrim(ip);
-  return /^[A-Za-z0-9._:\[\]-]+$/.test(ip) ? ip : cfShellQuote(ip);
+  return /^[A-Za-z0-9._:\[\]-]+$/.test(ip) ? ip : cfQuoteFor(windows, ip);
 }
 function cfPort(v, fallback) {
   var n = parseInt(v, 10);
@@ -605,6 +732,12 @@ function buildRelayCommand(opts) {
     + " EF_TARGET_PORT=" + cfShellQuote(cfPort(opts.targetPort, 443))
     + " EF_PROTOCOL=" + cfShellQuote(protocol);
   var remote = "curl -fsSL " + CF_RAW_SH + " | env " + env + " sh";
+  if (cfIsWindows(opts)) {
+    /* PowerShell 双引号会展开 $/反引号且 \" 不是转义符：远程命令整体用
+       PS 单引号包裹（内部单引号翻倍），原样传给远程 sh */
+    return "ssh -p " + cfPort(opts.sshPort, 22) + " root@" + cfSshTarget(ip, true)
+      + " " + cfPsQuote(remote);
+  }
   return "ssh -p " + cfPort(opts.sshPort, 22) + " root@" + cfSshTarget(ip)
     + " \"" + cfDoubleQuoteEscape(remote) + "\"";
 }
@@ -615,6 +748,10 @@ function buildRelayUninstallCommand(opts) {
   var ip = cfTrim(opts.ip);
   if (!ip) return "";
   var remote = "curl -fsSL " + CF_RAW_SH + " | env ACTION=uninstall sh";
+  if (cfIsWindows(opts)) {
+    return "ssh -p " + cfPort(opts.sshPort, 22) + " root@" + cfSshTarget(ip, true)
+      + " " + cfPsQuote(remote);
+  }
   return "ssh -p " + cfPort(opts.sshPort, 22) + " root@" + cfSshTarget(ip)
     + " \"" + cfDoubleQuoteEscape(remote) + "\"";
 }
@@ -663,17 +800,39 @@ function cfSampleIps(ranges, total, rand) {
   }
   return ips;
 }
-/* 结果排名：同 IP 多次测量取最小耗时，升序，取前 topN；无效耗时（null/超时）丢弃 */
+/* 结果排名：同 IP:端口 多次测量取最小耗时，升序，取前 topN；
+   无效耗时（null/超时）丢弃；row 无 port 时按 443 */
 function cfRankResults(rows, topN) {
   var best = {};
   (rows || []).forEach(function (r) {
     if (!r || !r.ip || typeof r.ms !== "number" || !isFinite(r.ms) || r.ms < 0) return;
-    if (best[r.ip] === undefined || r.ms < best[r.ip]) best[r.ip] = r.ms;
+    var port = cfPortList([r.port])[0] || 443;
+    var key = r.ip + ":" + port;
+    if (!best[key] || r.ms < best[key].ms) {
+      best[key] = { ip: r.ip, port: port, ms: r.ms };
+    }
   });
-  return Object.keys(best).map(function (ip) {
-    return { ip: ip, ms: best[ip] };
-  }).sort(function (a, b) { return a.ms - b.ms; })
+  return Object.keys(best).map(function (key) { return best[key]; })
+    .sort(function (a, b) { return a.ms - b.ms; })
     .slice(0, cfClampInt(topN, 10, 1, 100));
+}
+/* 手机一键测计划：端口越多抽样 IP 越少，总组合数≈抽样个数，避免测太久。
+   返回 {ports, ipCount, combos}；没选端口按只测 443。 */
+function cfPhonePlan(sample, ports) {
+  var list = cfPortList(ports);
+  if (!list.length) list = [443];
+  var total = cfClampInt(sample, 200, 50, 500);
+  var ipCount = Math.max(15, Math.ceil(total / list.length));
+  return { ports: list, ipCount: ipCount, combos: ipCount * list.length };
+}
+
+/* 手机一键测速复制名单：一行一个 IP:端口（端口是实际测的那个）。
+   地区浏览器版读不到（CORS + 直连 IP 证书限制），不编造、不拿 IP 归属地冒充。 */
+var CF_PHONE_REGION_UNKNOWN = "未知（脚本版可查）";
+function cfFormatPhoneList(ranked) {
+  return (ranked || []).map(function (r) {
+    return r.ip + ":" + (r.port || 443);
+  }).join("\n");
 }
 
 /* 手机脚本版命令：与模块一同参数，加 --phone。域名为空返回 ""。 */
@@ -681,23 +840,29 @@ function buildPhoneCommand(opts) {
   opts = opts || {};
   var domain = cfTrim(opts.domain);
   if (!domain) return "";
+  var win = cfIsWindows(opts);
   var parts = [
-    "curl -fsSL " + CF_RAW_PY + " -o cf-best.py",
-    "python3 cf-best.py --phone --domain " + cfShellQuote(domain)
-      + " --isp " + cfShellQuote(cfIsp(opts.isp))
+    (win ? "curl.exe" : "curl") + " -fsSL " + CF_RAW_PY + " -o cf-best.py",
+    (win ? "py" : "python3") + " cf-best.py --phone --domain " + cfQuoteFor(win, domain)
+      + " --isp " + cfQuoteFor(win, cfIsp(opts.isp))
   ];
   var regions = cfRegionList(opts.regions);
-  if (regions.length) parts[1] += " --regions " + cfShellQuote(regions.join(","));
+  if (regions.length) parts[1] += " --regions " + cfQuoteFor(win, regions.join(","));
   parts[1] += " --keep " + cfKeep(opts.keep);
-  return parts.join(" && ");
+  parts[1] += cfPortsArg(opts, win);
+  return parts.join(win ? "; " : " && ");
 }
 
 var CFForge = {
   RAW_PY: CF_RAW_PY,
   RAW_SH: CF_RAW_SH,
   REGIONS: CF_REGIONS,
+  PORTS: CF_PORTS,
+  portList: cfPortList,
+  phonePlan: cfPhonePlan,
   ISPS: CF_ISPS,
   shellQuote: cfShellQuote,
+  psQuote: cfPsQuote,
   buildCfCommand: buildCfCommand,
   buildDmitSpeedCommand: buildDmitSpeedCommand,
   buildRelayCommand: buildRelayCommand,
@@ -705,6 +870,8 @@ var CFForge = {
   RANGES_V4: CF_RANGES_V4,
   sampleIps: cfSampleIps,
   rankResults: cfRankResults,
+  formatPhoneList: cfFormatPhoneList,
+  PHONE_REGION_UNKNOWN: CF_PHONE_REGION_UNKNOWN,
   clampInt: cfClampInt,
   buildPhoneCommand: buildPhoneCommand
 };
@@ -719,41 +886,63 @@ if (typeof document !== "undefined") {
     function val(id) { return $(id).value.trim(); }
 
     function renderCf() {
-      var regions = [];
+      var regions = [], ports = [];
       document.querySelectorAll('input[name="cf-region"]:checked').forEach(function (el) {
         regions.push(el.value);
       });
-      var cmd = "";
+      document.querySelectorAll('input[name="cf-port"]:checked').forEach(function (el) {
+        ports.push(el.value);
+      });
+      var cmd = "", cmdWin = "", placeholder = "";
       if (!val("cf-domain")) {
-        $("cf-cmd").textContent = "先填隧道域名，填好这里自动生成命令。";
+        placeholder = "先填隧道域名，填好这里自动生成命令。";
       } else if (!regions.length) {
-        $("cf-cmd").textContent = "至少勾选一个地区，勾好这里自动生成命令。";
+        placeholder = "至少勾选一个地区，勾好这里自动生成命令。";
+      } else if (!ports.length) {
+        placeholder = "至少勾选一个测速端口，勾好这里自动生成命令。";
       } else {
-        cmd = CFForge.buildCfCommand({
+        var cfOpts = {
           domain: val("cf-domain"),
           isp: val("cf-isp"),
           regions: regions,
-          keep: val("cf-keep")
-        });
-        $("cf-cmd").textContent = cmd;
+          keep: val("cf-keep"),
+          ports: ports
+        };
+        cmd = CFForge.buildCfCommand(cfOpts);
+        cfOpts.platform = "windows";
+        cmdWin = CFForge.buildCfCommand(cfOpts);
       }
+      $("cf-cmd").textContent = cmd || placeholder;
+      $("cf-cmd-win").textContent = cmdWin || placeholder;
       $("copy-cf").disabled = !cmd;
+      $("copy-cf-win").disabled = !cmdWin;
       $("copied-cf").hidden = true;
+      $("copied-cf-win").hidden = true;
       /* 手机脚本版命令与模块一共用表单参数 */
-      var phoneCmd = regions.length ? CFForge.buildPhoneCommand({
+      var phoneOpts = {
         domain: val("cf-domain"), isp: val("cf-isp"),
-        regions: regions, keep: val("cf-keep")
-      }) : "";
-      $("phone-cmd").textContent = phoneCmd
-        || "先填隧道域名并至少勾选一个地区，填好这里自动生成手机版命令。";
+        regions: regions, keep: val("cf-keep"), ports: ports
+      };
+      var phoneReady = regions.length && ports.length;
+      var phoneCmd = phoneReady ? CFForge.buildPhoneCommand(phoneOpts) : "";
+      phoneOpts.platform = "windows";
+      var phoneCmdWin = phoneReady ? CFForge.buildPhoneCommand(phoneOpts) : "";
+      var phonePlaceholder = "先填隧道域名并至少勾选一个地区和一个端口，填好这里自动生成手机版命令。";
+      $("phone-cmd").textContent = phoneCmd || phonePlaceholder;
+      $("phone-cmd-win").textContent = phoneCmdWin || phonePlaceholder;
       $("copy-phone-cmd").disabled = !phoneCmd;
+      $("copy-phone-cmd-win").disabled = !phoneCmdWin;
       $("copied-phone-cmd").hidden = true;
+      $("copied-phone-cmd-win").hidden = true;
       /* 模块二测速与模块一共用运营商标签 */
       $("dmit-speed-cmd").textContent =
         CFForge.buildDmitSpeedCommand({ isp: val("cf-isp") });
+      $("dmit-speed-cmd-win").textContent =
+        CFForge.buildDmitSpeedCommand({ isp: val("cf-isp"), platform: "windows" });
       var sel = $("cf-isp");
       $("dmit-isp-label").textContent = sel.options[sel.selectedIndex].text;
       $("copied-dmit-speed").hidden = true;
+      $("copied-dmit-speed-win").hidden = true;
     }
 
     function renderRelay() {
@@ -762,7 +951,7 @@ if (typeof document !== "undefined") {
       $("fields-reverse").hidden = !reverse;
       $("fields-relay").hidden = reverse;
       var target = reverse ? val("reverse-target") : val("relay-target");
-      var cmd = CFForge.buildRelayCommand({
+      var relayOpts = {
         kind: kind,
         ip: ip,
         sshPort: val("relay-ssh-port"),
@@ -770,26 +959,38 @@ if (typeof document !== "undefined") {
         targetHost: target,
         targetPort: reverse ? val("reverse-target-port") : val("relay-target-port"),
         mode: val("relay-mode")
-      });
+      };
+      var cmd = CFForge.buildRelayCommand(relayOpts);
+      relayOpts.platform = "windows";
+      var cmdWin = CFForge.buildRelayCommand(relayOpts);
+      var relayPlaceholder = "";
       if (!ip) {
-        $("relay-cmd").textContent = "先填入口服务器 IP，填好这里自动生成部署命令。";
+        relayPlaceholder = "先填入口服务器 IP，填好这里自动生成部署命令。";
       } else if (!target) {
-        $("relay-cmd").textContent = reverse
+        relayPlaceholder = reverse
           ? "再填目标 CF IP 或域名（模块一测出的优选 IP），填好这里自动生成部署命令。"
           : "再填目标地址（流量要转发到哪台机器），填好这里自动生成部署命令。";
-      } else {
-        $("relay-cmd").textContent = cmd;
       }
+      $("relay-cmd").textContent = cmd || relayPlaceholder;
+      $("relay-cmd-win").textContent = cmdWin || relayPlaceholder;
       $("copy-relay").disabled = !cmd;
+      $("copy-relay-win").disabled = !cmdWin;
 
       var uninstall = CFForge.buildRelayUninstallCommand({
         ip: ip, sshPort: val("relay-ssh-port")
       });
-      $("relay-uninstall-cmd").textContent = uninstall
-        || "先填入口服务器 IP，填好这里自动生成卸载命令。";
+      var uninstallWin = CFForge.buildRelayUninstallCommand({
+        ip: ip, sshPort: val("relay-ssh-port"), platform: "windows"
+      });
+      var uninstallPlaceholder = "先填入口服务器 IP，填好这里自动生成卸载命令。";
+      $("relay-uninstall-cmd").textContent = uninstall || uninstallPlaceholder;
+      $("relay-uninstall-cmd-win").textContent = uninstallWin || uninstallPlaceholder;
       $("copy-relay-uninstall").disabled = !uninstall;
+      $("copy-relay-uninstall-win").disabled = !uninstallWin;
       $("copied-relay").hidden = true;
+      $("copied-relay-win").hidden = true;
       $("copied-relay-uninstall").hidden = true;
+      $("copied-relay-uninstall-win").hidden = true;
     }
 
     function render() { renderCf(); renderRelay(); }
@@ -816,10 +1017,15 @@ if (typeof document !== "undefined") {
       });
     }
     bindCopy("copy-cf", "cf-cmd", "copied-cf");
+    bindCopy("copy-cf-win", "cf-cmd-win", "copied-cf-win");
     bindCopy("copy-phone-cmd", "phone-cmd", "copied-phone-cmd");
+    bindCopy("copy-phone-cmd-win", "phone-cmd-win", "copied-phone-cmd-win");
     bindCopy("copy-dmit-speed", "dmit-speed-cmd", "copied-dmit-speed");
+    bindCopy("copy-dmit-speed-win", "dmit-speed-cmd-win", "copied-dmit-speed-win");
     bindCopy("copy-relay", "relay-cmd", "copied-relay");
+    bindCopy("copy-relay-win", "relay-cmd-win", "copied-relay-win");
     bindCopy("copy-relay-uninstall", "relay-uninstall-cmd", "copied-relay-uninstall");
+    bindCopy("copy-relay-uninstall-win", "relay-uninstall-cmd-win", "copied-relay-uninstall-win");
 
     document.querySelectorAll("input, select").forEach(function (el) {
       el.addEventListener("input", render);
@@ -834,7 +1040,7 @@ if (typeof document !== "undefined") {
        连 IP 本身证书对不上会报错，但报错前的耗时≈连接+TLS 尝试耗时，可比快慢；
        超时（AbortController 触发）视为测不到，丢弃。读不到落点、测不了下载速度。 */
     var phoneRunning = false, phoneStop = false, phoneIpsText = "";
-    function phoneMeasureOnce(ip, timeoutMs) {
+    function phoneMeasureOnce(ip, port, timeoutMs) {
       return new Promise(function (resolve) {
         var controller = typeof AbortController !== "undefined"
           ? new AbortController() : null;
@@ -846,7 +1052,7 @@ if (typeof document !== "undefined") {
         var start = performance.now();
         var opts = { mode: "no-cors", cache: "no-store" };
         if (controller) opts.signal = controller.signal;
-        fetch("https://" + ip + "/", opts).then(function () {
+        fetch("https://" + ip + ":" + port + "/", opts).then(function () {
           clearTimeout(timer);
           resolve(performance.now() - start);
         }, function () {
@@ -857,19 +1063,19 @@ if (typeof document !== "undefined") {
         });
       });
     }
-    function phoneRenderResult(ranked, ispLabel, total) {
+    function phoneRenderResult(ranked, ispLabel, totalText) {
       var now = new Date();
       var pad = function (n) { return (n < 10 ? "0" : "") + n; };
       $("phone-result-meta").textContent =
         "运营商标签：" + ispLabel + " · 时间：" + now.getFullYear() + "-"
         + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + " "
         + pad(now.getHours()) + ":" + pad(now.getMinutes())
-        + " · 抽样 " + total + " 个，测到 " + ranked.length + " 个（近似连接耗时，无地区信息）";
+        + " · " + totalText + "，测到 " + ranked.length + " 个（近似连接耗时，地区未知）";
       var body = $("phone-result-body");
       body.innerHTML = "";
       ranked.forEach(function (r, i) {
         var tr = document.createElement("tr");
-        [String(i + 1), r.ip, Math.round(r.ms) + " ms"].forEach(function (text, j) {
+        [String(i + 1), r.ip + ":" + (r.port || 443), CFForge.PHONE_REGION_UNKNOWN, Math.round(r.ms) + " ms"].forEach(function (text, j) {
           var td = document.createElement("td");
           if (j === 1) td.className = "ip";
           td.textContent = text;
@@ -877,7 +1083,7 @@ if (typeof document !== "undefined") {
         });
         body.appendChild(tr);
       });
-      phoneIpsText = ranked.map(function (r) { return r.ip; }).join("\n");
+      phoneIpsText = CFForge.formatPhoneList(ranked);
       $("phone-result").hidden = !ranked.length;
       $("copied-phone-ips").hidden = true;
     }
@@ -887,28 +1093,46 @@ if (typeof document !== "undefined") {
       $("phone-start").disabled = true;
       $("phone-stop").disabled = false;
       $("phone-result").hidden = true;
-      var sample = CFForge.clampInt(val("phone-sample"), 200, 50, 500);
       var topN = CFForge.clampInt(val("phone-top"), 10, 3, 30);
-      var ips = CFForge.sampleIps(CFForge.RANGES_V4, sample);
+      var phonePorts = [];
+      document.querySelectorAll('input[name="phone-port"]:checked').forEach(function (el) {
+        phonePorts.push(el.value);
+      });
+      if (!phonePorts.length) {
+        $("phone-progress").textContent = "至少勾选一个测速端口再开始。";
+        phoneRunning = false;
+        $("phone-start").disabled = false;
+        $("phone-stop").disabled = true;
+        return;
+      }
+      /* 端口越多抽样 IP 越少，总组合数≈抽样个数，避免测太久 */
+      var plan = CFForge.phonePlan(val("phone-sample"), phonePorts);
+      var ips = CFForge.sampleIps(CFForge.RANGES_V4, plan.ipCount);
+      var combos = [];
+      ips.forEach(function (ip) {
+        plan.ports.forEach(function (port) { combos.push({ ip: ip, port: port }); });
+      });
       var rows = [], done = 0, idx = 0;
       var sel = $("cf-isp");
       var ispLabel = sel.options[sel.selectedIndex].text;
       function progress() {
         $("phone-bar").style.width =
-          Math.round(done / ips.length * 100) + "%";
-        $("phone-progress").textContent = "已测 " + done + " / " + ips.length
-          + " 个 IP（每个测 2 次取快的那次）…别切后台、别锁屏。";
+          Math.round(done / combos.length * 100) + "%";
+        $("phone-progress").textContent = "已测 " + done + " / " + combos.length
+          + " 个 IP:端口组合（每个测 2 次取快的那次）…别切后台、别锁屏。";
       }
       progress();
       function worker() {
-        if (phoneStop || idx >= ips.length) return Promise.resolve();
-        var ip = ips[idx++];
-        return phoneMeasureOnce(ip, 3000).then(function (ms1) {
-          if (ms1 !== null) rows.push({ ip: ip, ms: ms1 });
+        if (phoneStop || idx >= combos.length) return Promise.resolve();
+        var combo = combos[idx++];
+        return phoneMeasureOnce(combo.ip, combo.port, 3000).then(function (ms1) {
+          if (ms1 !== null) rows.push({ ip: combo.ip, port: combo.port, ms: ms1 });
           if (phoneStop) return null;
-          return phoneMeasureOnce(ip, 3000);
+          return phoneMeasureOnce(combo.ip, combo.port, 3000);
         }).then(function (ms2) {
-          if (ms2 !== null && ms2 !== undefined) rows.push({ ip: ip, ms: ms2 });
+          if (ms2 !== null && ms2 !== undefined) {
+            rows.push({ ip: combo.ip, port: combo.port, ms: ms2 });
+          }
           done++; progress();
           return worker();
         });
@@ -928,7 +1152,9 @@ if (typeof document !== "undefined") {
             "一个都没测到：确认代理已关、网络能直连外网，再重试；"
             + "还不行就用右边脚本版或电脑版。";
         }
-        phoneRenderResult(ranked, ispLabel, ips.length);
+        phoneRenderResult(ranked, ispLabel,
+          "抽样 " + ips.length + " 个 IP × " + plan.ports.length + " 个端口（"
+          + plan.ports.join("/") + "）");
       });
     });
     $("phone-stop").addEventListener("click", function () {

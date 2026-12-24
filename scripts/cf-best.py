@@ -14,6 +14,11 @@ cf-best.py — edge-forge 测速脚本（Python 3 标准库，Windows/macOS/Linu
 
 手机上跑（iPhone 的 a-Shell mini 等终端 App）加 --phone：自动降低并发与抽样量、
 减小下载测速体积，防发热和被运营商限速，报告输出也更紧凑。
+
+端口：CF 的 HTTPS 端口有 443/2053/2083/2087/2096/8443 六个，不同端口在运营商处
+封锁/限速程度可能不同。--ports 逗号分隔选要测的端口（默认只测 443，
+--ports all = 六个全测）；每个 IP×端口组合分别测，报告排名带 IP:端口。
+端口越多总探测量越大（IP 数×端口数），全测耗时约 6 倍。
 """
 
 import argparse
@@ -68,13 +73,64 @@ DMIT_TARGETS = [
     ("洛杉矶 LAX EB", "154.17.229.24", "联通 AS9929 + 移动 CMIN2（电信跨网）"),
 ]
 
+# Cloudflare 支持的 HTTPS 端口（官方公布的六个）。同一 IP 不同端口在运营商处
+# 封锁/限速可能不同，所以值得逐个测；节点行端口填测出的那个，SNI 不变。
+CF_HTTPS_PORTS = [443, 2053, 2083, 2087, 2096, 8443]
+
 TRACE_FALLBACK_HOST = "www.cloudflare.com"   # 域名 trace 全失败时的降级探测域名
+
+
+def trace_fallback_note(domain):
+    """隧道域名 trace 无结果时的说明。Tunnel 主机名的 /cdn-cgi/trace 本就可能
+    不通（请求经隧道进源站），不等于域名填错，降级探测落点是正常路径。"""
+    return ("隧道域名 %s 的 /cdn-cgi/trace 未返回落点：CF Tunnel 主机名的该路径"
+            "本就可能不通（请求经隧道到源站），不等于域名填错。已降级用 %s "
+            "探测落点，这是正常路径；只要节点本身用该域名能连通，名单可正常使用。"
+            "若节点本身也连不上，再检查域名拼写、DNS 橙云与隧道绑定。"
+            % (domain, TRACE_FALLBACK_HOST))
 SPEED_HOST = "speed.cloudflare.com"          # CF 官方测速端点域名
 
 
 def colo_region(colo):
     """机房代码 -> 地区 key，未知归 other。"""
     return REGION_BY_COLO.get((colo or "").strip().upper(), "other")
+
+
+def parse_ports(value):
+    """解析 --ports：逗号分隔端口，或 all = 六个全测。返回按官方顺序去重的
+    端口列表；空/非法/非 CF 端口抛 ValueError。接受字符串或可迭代对象。"""
+    if value is None:
+        return [443]
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text == "all":
+            return list(CF_HTTPS_PORTS)
+        parts = [x.strip() for x in text.split(",") if x.strip()]
+    else:
+        parts = [str(x).strip() for x in value if str(x).strip()]
+    if not parts:
+        raise ValueError("端口不能为空，可选 %s 或 all"
+                         % ",".join(str(x) for x in CF_HTTPS_PORTS))
+    ports = []
+    for part in parts:
+        if part.lower() == "all":
+            return list(CF_HTTPS_PORTS)
+        try:
+            port = int(part)
+        except ValueError:
+            raise ValueError("非法端口 %r，可选 %s 或 all"
+                             % (part, ",".join(str(x) for x in CF_HTTPS_PORTS)))
+        if port not in CF_HTTPS_PORTS:
+            raise ValueError("端口 %d 不是 CF 的 HTTPS 端口，可选 %s 或 all"
+                             % (port, ",".join(str(x) for x in CF_HTTPS_PORTS)))
+        if port not in ports:
+            ports.append(port)
+    return [p for p in CF_HTTPS_PORTS if p in ports]
+
+
+def expand_combos(ips, ports):
+    """IP 列表 × 端口列表 -> [(ip, port), ...] 组合列表。"""
+    return [(ip, port) for ip in ips for port in ports]
 
 
 # ---------------------------------------------------------------------------
@@ -135,10 +191,10 @@ def tcp_latency(ip, port=443, timeout=2.0):
         return None
 
 
-def https_get_via_ip(ip, host, path, timeout=6.0, max_bytes=65536):
+def https_get_via_ip(ip, host, path, timeout=6.0, max_bytes=65536, port=443):
     """直连 IP 发 HTTPS 请求：SNI/Host 用 host。返回 (status, body_bytes)。"""
     ctx = ssl.create_default_context()
-    raw = socket.create_connection((ip, 443), timeout=timeout)
+    raw = socket.create_connection((ip, port), timeout=timeout)
     try:
         with ctx.wrap_socket(raw, server_hostname=host) as tls:
             req = ("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: cf-best/0.1\r\n"
@@ -182,10 +238,11 @@ def _dechunk(body):
     return b"".join(out)
 
 
-def trace_colo(ip, host, timeout=6.0):
+def trace_colo(ip, host, timeout=6.0, port=443):
     """GET /cdn-cgi/trace 解析 colo，失败返回 None。"""
     try:
-        status, body = https_get_via_ip(ip, host, "/cdn-cgi/trace", timeout=timeout)
+        status, body = https_get_via_ip(ip, host, "/cdn-cgi/trace",
+                                        timeout=timeout, port=port)
     except (OSError, ssl.SSLError):
         return None
     if status != 200:
@@ -194,13 +251,13 @@ def trace_colo(ip, host, timeout=6.0):
     return m.group(1).decode("ascii") if m else None
 
 
-def download_speed(ip, nbytes=5_000_000, timeout=10.0):
+def download_speed(ip, nbytes=5_000_000, timeout=10.0, port=443):
     """经 CF 测速端点下载测速，返回 Mbps，失败返回 None。"""
     ctx = ssl.create_default_context()
     start = time.perf_counter()
     got = 0
     try:
-        raw = socket.create_connection((ip, 443), timeout=timeout)
+        raw = socket.create_connection((ip, port), timeout=timeout)
         with ctx.wrap_socket(raw, server_hostname=SPEED_HOST) as tls:
             tls.settimeout(timeout)
             req = ("GET /__down?bytes=%d HTTP/1.1\r\nHost: %s\r\n"
@@ -236,71 +293,75 @@ def download_speed(ip, nbytes=5_000_000, timeout=10.0):
 
 def run_cf_scan(args):
     rng = random.Random(args.seed)
+    ports = parse_ports(getattr(args, "ports", [443]))
     ranges, src = fetch_cf_ranges()
     print("CF IP 段：%d 段（%s）" % (len(ranges), src))
     ips = sample_ips(ranges, args.sample, rng)
-    print("抽样 %d 个 IP，并发测 TCP 443 延迟…" % len(ips))
+    combos = expand_combos(ips, ports)
+    print("抽样 %d 个 IP × %d 个端口（%s）= %d 个组合，并发测 TCP 延迟…"
+          % (len(ips), len(ports), ",".join(str(x) for x in ports), len(combos)))
+    notes = []
+    if getattr(args, "sample_adjusted_from", None):
+        notes.append("手机模式选了 %d 个端口，抽样已自动从约 %d 个 IP 下调到约 %d 个"
+                     "（组合总数不变，防发热）；要测更多 IP 可显式加 --sample。"
+                     % (len(ports), args.sample_adjusted_from, args.sample))
 
     lat = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
-        for ip, ms in zip(ips, pool.map(lambda x: tcp_latency(x), ips)):
+        for combo, ms in zip(combos,
+                             pool.map(lambda c: tcp_latency(c[0], c[1]), combos)):
             if ms is not None:
-                lat[ip] = ms
-    print("延迟初筛通过 %d/%d" % (len(lat), len(ips)))
+                lat[combo] = ms
+    print("延迟初筛通过 %d/%d" % (len(lat), len(combos)))
     if not lat:
-        print("全部连接失败：请确认已关代理、网络能直连外网 443 端口。")
-        return [], ["延迟初筛全部失败，未能测速。"]
+        print("全部连接失败：请确认已关代理、网络能直连外网的 %s 端口。"
+              % "/".join(str(x) for x in ports))
+        return [], notes + ["延迟初筛全部失败，未能测速。"]
 
-    # 取延迟最低的一批做 trace 查落点
+    # 取延迟最低的一批组合做 trace 查落点
     candidates = sorted(lat, key=lat.get)[:args.trace_limit]
-    print("对延迟最低的 %d 个查落点机房（SNI/Host=%s）…" % (len(candidates), args.domain))
-    notes = []
+    print("对延迟最低的 %d 个组合查落点机房（SNI/Host=%s）…"
+          % (len(candidates), args.domain))
     colo_map = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(40, args.workers)) as pool:
-        for ip, colo in zip(candidates,
-                            pool.map(lambda x: trace_colo(x, args.domain), candidates)):
+        for combo, colo in zip(candidates,
+                               pool.map(lambda c: trace_colo(c[0], args.domain,
+                                                             port=c[1]),
+                                        candidates)):
             if colo:
-                colo_map[ip] = colo
+                colo_map[combo] = colo
 
     if not colo_map:
-        # 域名不在 CF / 未开橙云 / 证书不匹配时 trace 会全失败，降级用 CF 官网域名探测落点
-        print("用域名 %s 查落点全部失败，降级用 %s 探测（只影响落点判断，"
-              "不验证你的域名）。" % (args.domain, TRACE_FALLBACK_HOST))
-        notes.append("域名 %s 的 trace 全部失败（常见原因：域名未接入 Cloudflare、"
-                     "DNS 未开橙云代理、或隧道域名填错）。已降级用 %s 探测落点，"
-                     "优选名单仍可参考，但请先确认隧道域名本身能正常访问。"
-                     % (args.domain, TRACE_FALLBACK_HOST))
+        # Tunnel 主机名的 trace 本就可能不通，降级用 CF 官网域名探测落点（正常路径）
+        print("隧道域名 %s 的 trace 未返回落点（Tunnel 主机名常见，不等于填错），"
+              "降级用 %s 探测落点。" % (args.domain, TRACE_FALLBACK_HOST))
+        notes.append(trace_fallback_note(args.domain))
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(40, args.workers)) as pool:
-            for ip, colo in zip(candidates,
-                                pool.map(lambda x: trace_colo(x, TRACE_FALLBACK_HOST),
-                                         candidates)):
+            for combo, colo in zip(candidates,
+                                   pool.map(lambda c: trace_colo(
+                                       c[0], TRACE_FALLBACK_HOST, port=c[1]),
+                                       candidates)):
                 if colo:
-                    colo_map[ip] = colo
+                    colo_map[combo] = colo
     print("落点确认 %d/%d" % (len(colo_map), len(candidates)))
     if not colo_map:
         notes.append("落点探测全部失败，无法按地区分组。")
         return [], notes
 
-    results = [{"ip": ip, "colo": colo, "latency_ms": lat[ip], "speed_mbps": None}
-               for ip, colo in colo_map.items()]
+    results = [{"ip": ip, "port": port, "colo": colo,
+                "latency_ms": lat[(ip, port)], "speed_mbps": None}
+               for (ip, port), colo in colo_map.items()]
 
     if not args.no_speed:
-        # 每地区取延迟最低 keep*2 个测下载速度
-        wanted = set(args.regions)
-        by_region = {}
-        for r in results:
-            by_region.setdefault(colo_region(r["colo"]), []).append(r)
-        speed_targets = []
-        for key, rows in by_region.items():
-            if key in wanted or key == "other":
-                rows.sort(key=lambda r: r["latency_ms"])
-                speed_targets.extend(rows[:args.keep * 2])
-        print("对 %d 个候选做下载测速（每 IP 约 %.0f MB）…"
+        speed_targets = select_speed_targets(results, args.regions, args.keep)
+        print("对 %d 个候选组合做下载测速（每组合约 %.0f MB）…"
               % (len(speed_targets), args.speed_bytes / 1e6))
         speed_workers = 4 if getattr(args, "phone", False) else 8
         with concurrent.futures.ThreadPoolExecutor(max_workers=speed_workers) as pool:
-            speeds = pool.map(lambda r: download_speed(r["ip"], args.speed_bytes),
-                              speed_targets)
+            speeds = pool.map(
+                lambda r: download_speed(r["ip"], args.speed_bytes,
+                                         port=r.get("port", 443)),
+                speed_targets)
             for row, mbps in zip(speed_targets, speeds):
                 row["speed_mbps"] = mbps
         ok = sum(1 for r in speed_targets if r["speed_mbps"])
@@ -313,14 +374,67 @@ def run_cf_scan(args):
     return results, notes
 
 
+def select_speed_targets(results, regions, keep):
+    """下载测速候选：勾选地区（及「其它」）每区延迟最低 keep*2 个；
+    勾选地区有无落点的，再补全场延迟最低 keep*2 个作备选，避免测速 0 个。"""
+    wanted = set(regions)
+    by_region = {}
+    for r in results:
+        by_region.setdefault(colo_region(r["colo"]), []).append(r)
+    targets = []
+    seen = set()
+    for key, rows in by_region.items():
+        if key in wanted or key == "other":
+            for r in sorted(rows, key=lambda x: x["latency_ms"])[:keep * 2]:
+                key = (r["ip"], r.get("port", 443))
+                if key not in seen:
+                    seen.add(key)
+                    targets.append(r)
+    if any(not by_region.get(k) for k in wanted):
+        for r in sorted(results, key=lambda x: x["latency_ms"])[:keep * 2]:
+            key = (r["ip"], r.get("port", 443))
+            if key not in seen:
+                seen.add(key)
+                targets.append(r)
+    return targets
+
+
+def landing_distribution(results):
+    """落点分布：[(地区key, 总数, [(colo, 计数), ...]), ...]，按地区顺序、
+    其它最后，只列有落点的地区。没勾选的地区也如实显示。
+    按 IP×端口组合计数：同一 IP 测了两个端口算两个组合。"""
+    counts = {}
+    for r in results:
+        region = colo_region(r["colo"])
+        counts.setdefault(region, {})
+        colo = (r["colo"] or "").strip().upper()
+        counts[region][colo] = counts[region].get(colo, 0) + 1
+    dist = []
+    for key in [k for k, _n, _c in REGIONS] + ["other"]:
+        if key in counts:
+            colos = sorted(counts[key].items(), key=lambda kv: (-kv[1], kv[0]))
+            dist.append((key, sum(counts[key].values()), colos))
+    return dist
+
+
+def fallback_rows(results, keep):
+    """备选：实际落点里延迟最低的 keep 个（标注实际地区用）。"""
+    return sorted(results, key=lambda r: r["latency_ms"])[:keep]
+
+
 def sort_key(row):
     """有测速的按速度降序优先，其次延迟升序。"""
     speed = row.get("speed_mbps")
     return (0, -speed, row["latency_ms"]) if speed else (1, 0, row["latency_ms"])
 
 
+def row_addr(row):
+    """排名行地址：IP:端口（旧数据无 port 时按 443）。"""
+    return "%s:%d" % (row["ip"], row.get("port", 443))
+
+
 def build_report(results, regions, keep, isp, domain, notes=None, now=None,
-                 compact=False):
+                 compact=False, ports=None):
     """纯函数：由测速结果生成 Markdown 报告（日本置顶，无落点如实写）。
     compact=True（--phone）时省掉说明段，只留排名和一句用法，手机上好翻看。"""
     now = now or datetime.datetime.now()
@@ -337,12 +451,34 @@ def build_report(results, regions, keep, isp, domain, notes=None, now=None,
     out.append("- 时间：%s" % now.strftime("%Y-%m-%d %H:%M:%S"))
     out.append("- 运营商标签：%s" % isp)
     out.append("- 隧道域名：%s" % domain)
+    if ports:
+        out.append("- 测速端口：%s（排名按 IP×端口组合，落点分布也按组合计数；"
+                   "节点行端口填测出的那个，SNI 不变）"
+                   % ",".join(str(x) for x in ports))
     if not compact:
         out.append("- 说明：节点地址填优选 IP，SNI/Host 填隧道域名；"
                    "优选 IP 会失效，建议定期重测。")
     for n in notes:
         out.append("- 注意：%s" % n)
     out.append("")
+
+    dist = landing_distribution(results)
+    if dist:
+        out.append("## 落点分布（确认落点 %d 个组合）" % len(results))
+        out.append("")
+        if compact:
+            out.append("；".join(
+                "%s %d（%s）" % (REGION_NAME[k], total,
+                                  "、".join("%s %d" % c for c in colos))
+                for k, total, colos in dist))
+        else:
+            out.append("| 地区 | 个数 | 机房 |")
+            out.append("|---|---|---|")
+            for k, total, colos in dist:
+                out.append("| %s | %d | %s |"
+                           % (REGION_NAME[k], total,
+                              "、".join("%s %d" % c for c in colos)))
+        out.append("")
 
     ordered = [k for k, _n, _c in REGIONS if k in regions]
     for key in ordered:
@@ -354,37 +490,57 @@ def build_report(results, regions, keep, isp, domain, notes=None, now=None,
                        "可加大 --sample 重测，或换时段再测）。" % REGION_NAME[key])
             out.append("")
             continue
-        out.append("| 排名 | IP | 机房 | 延迟 ms | 下载 Mbps |")
+        out.append("| 排名 | IP:端口 | 机房 | 延迟 ms | 下载 Mbps |")
         out.append("|---|---|---|---|---|")
         for i, r in enumerate(rows[:keep], 1):
             speed = "%.1f" % r["speed_mbps"] if r.get("speed_mbps") else "-"
             out.append("| %d | %s | %s | %.0f | %s |"
-                       % (i, r["ip"], r["colo"], r["latency_ms"], speed))
+                       % (i, row_addr(r), r["colo"], r["latency_ms"], speed))
+        out.append("")
+
+    missing = [k for k in ordered if not by_region.get(k)]
+    if missing and results:
+        out.append("## 备选（%s无落点时先用这些）"
+                   % "、".join(REGION_NAME[k] for k in missing))
+        out.append("")
+        out.append("实际落点里延迟最低的几个，标注了实际地区，节点行换地址方法相同：")
+        out.append("")
+        out.append("| IP:端口 | 机房 | 实际地区 | 延迟 ms | 下载 Mbps |")
+        out.append("|---|---|---|---|---|")
+        for r in fallback_rows(results, keep):
+            speed = "%.1f" % r["speed_mbps"] if r.get("speed_mbps") else "-"
+            out.append("| %s | %s | %s | %.0f | %s |"
+                       % (row_addr(r), r["colo"],
+                          REGION_NAME[colo_region(r["colo"])],
+                          r["latency_ms"], speed))
         out.append("")
 
     other = by_region.get("other", [])
     if other:
         out.append("## 其它落点（如实列出）")
         out.append("")
-        out.append("| IP | 机房 | 延迟 ms | 下载 Mbps |")
+        out.append("| IP:端口 | 机房 | 延迟 ms | 下载 Mbps |")
         out.append("|---|---|---|---|")
         for r in other[:keep]:
             speed = "%.1f" % r["speed_mbps"] if r.get("speed_mbps") else "-"
             out.append("| %s | %s | %.0f | %s |"
-                       % (r["ip"], r["colo"], r["latency_ms"], speed))
+                       % (row_addr(r), r["colo"], r["latency_ms"], speed))
         out.append("")
 
     if compact:
-        out.append("用法：节点行只换地址为优选 IP，SNI/Host 保持 %s。" % domain)
+        out.append("用法：节点行地址填优选 IP、端口填上表测出的端口（冒号后），"
+                   "SNI/Host 保持 %s。" % domain)
         out.append("")
         return "\n".join(out)
     out.append("## 怎么用这份名单")
     out.append("")
-    out.append("把现有节点行的服务器地址换成上表的优选 IP，只改地址这一处，"
-               "其余原样不动；SNI / Host 保持隧道域名 %s。" % domain)
+    out.append("把现有节点行的服务器地址换成上表的优选 IP、端口换成测出的端口"
+               "（上表冒号前是 IP、冒号后是端口，分开填），其余原样不动；"
+               "SNI / Host 保持隧道域名 %s。" % domain)
     out.append("")
     out.append("- 改前地址：%s" % domain)
-    out.append("- 改后地址：<优选 IP>（从上表挑）")
+    out.append("- 改后地址：<优选 IP>（从上表挑，冒号前）")
+    out.append("- 改后端口：<测出的端口>（上表冒号后，如 8443；测的 443 就填 443）")
     out.append("- SNI / Host：改前改后都是 %s" % domain)
     out.append("")
     return "\n".join(out)
@@ -513,6 +669,9 @@ def parse_args(argv=None):
     p.add_argument("--regions", default="jp,kr,hk,tw,sg,nl,de,us",
                    help="要看的地区，逗号分隔：jp,kr,hk,tw,sg,nl,de,us（默认全开，日本置顶）")
     p.add_argument("--keep", type=int, default=3, help="每地区保留个数（默认 3）")
+    p.add_argument("--ports", default="443",
+                   help="要测的 CF HTTPS 端口，逗号分隔：443,2053,2083,2087,2096,8443"
+                        "（默认只测 443；--ports all = 六个全测，耗时约 6 倍）")
     p.add_argument("--sample", type=int, default=None,
                    help="抽样 IP 总数（默认约 600，--phone 时 240）")
     p.add_argument("--trace-limit", type=int, default=None,
@@ -532,10 +691,23 @@ def parse_args(argv=None):
     p.add_argument("--output", default="", help="报告文件路径（默认 cf-best-report-<时间>.md）")
     args = p.parse_args(argv)
 
+    try:
+        args.ports = parse_ports(args.ports)
+    except ValueError as e:
+        p.error(str(e))
+
+    sample_explicit = args.sample is not None
     defaults = PHONE_DEFAULTS if args.phone else DEFAULTS
     for key, value in defaults.items():
         if getattr(args, key) is None:
             setattr(args, key, value)
+
+    # 手机模式多端口：总探测量 = IP 数×端口数，未显式给 --sample 时自动
+    # 下调抽样保持组合总数不变，防发热；报告里会注明（sample_adjusted_from）。
+    args.sample_adjusted_from = None
+    if args.phone and len(args.ports) > 1 and not sample_explicit:
+        args.sample_adjusted_from = args.sample
+        args.sample = max(40, -(-args.sample // len(args.ports)))
 
     args.isp = {"telecom": "电信", "unicom": "联通", "mobile": "移动", "other": "其它"}.get(
         args.isp, args.isp)
@@ -556,8 +728,9 @@ def main(argv=None):
               "否则测的是代理线路、结果不准。")
 
     if args.phone:
-        print("手机模式：并发 %d、抽样约 %d，已降速防发热；"
-              "请关掉 Surge 等代理再测。" % (args.workers, args.sample))
+        print("手机模式：并发 %d、抽样约 %d 个 IP × %d 个端口，已降速防发热；"
+              "请关掉 Surge 等代理再测。"
+              % (args.workers, args.sample, len(args.ports)))
 
     if args.dmit:
         report = run_dmit(args)
@@ -568,7 +741,8 @@ def main(argv=None):
             return 2
         results, notes = run_cf_scan(args)
         report = build_report(results, args.regions, args.keep, args.isp,
-                              args.domain, notes, compact=args.phone)
+                              args.domain, notes, compact=args.phone,
+                              ports=args.ports)
 
     print()
     print(report)
