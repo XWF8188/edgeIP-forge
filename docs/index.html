@@ -107,8 +107,21 @@
     #form-relay #fields-relay .field:last-child{grid-column:1/-1}
   }
   @media (min-width:1024px){
-    .layout{grid-template-columns:minmax(0,1fr) minmax(23rem,.92fr)}
-    .side{position:sticky;top:4.2rem}
+    /* 模块一上下两排共用同一列宽：左表单/右命令与手机一键/手机脚本分界竖线对齐 */
+    .layout,.phone-grid{grid-template-columns:minmax(0,1fr) minmax(23rem,.92fr)}
+    /* 横向对齐：上下两排左右卡等高，顶边/底边齐平；卡内 flex 把底部元素推到底，
+       空白留在中间。等高后右栏不再 sticky（与拉伸冲突）。 */
+    .layout{align-items:stretch}
+    .layout>.card{margin:0}
+    .side{grid-template-rows:minmax(0,1fr)}
+    .layout>.card,.side>.card{display:flex;flex-direction:column;height:100%}
+    .layout>.card>form{display:flex;flex-direction:column;flex:1}
+    .layout>.card .keep-field{margin-top:auto}
+    .side>.card details.alt{margin-top:auto}
+    .phone-grid{align-items:stretch}
+    .phone-grid>.card{display:flex;flex-direction:column}
+    .phone-grid>.card:first-child>.actions{margin-top:auto}
+    .phone-grid>.card:last-child>.hint:last-child{margin-top:auto}
     .layout-relay{grid-template-columns:minmax(0,1fr) minmax(0,1fr);
       grid-template-areas:"form form" "dmit dmit" "deploy uninstall" "explain explain"}
     #form-relay{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -131,10 +144,10 @@
   .regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.4rem}
   .region{display:flex;align-items:center;gap:.5rem;background:var(--surface);
     border:1px solid var(--border);border-radius:var(--r-sm);padding:.45rem .55rem;cursor:pointer;
-    font-size:.87rem;font-weight:600;margin:0;transition:border-color .15s}
+    font-size:1.05rem;font-weight:700;margin:0;transition:border-color .15s}
   .region:hover{border-color:var(--accent)}
-  .region input{width:auto;accent-color:var(--accent);margin:0;flex:none}
-  .region code{color:var(--muted);font-size:.72rem;text-transform:uppercase}
+  .region input{width:1.15rem;height:1.15rem;accent-color:var(--accent);margin:0;flex:none}
+  .region code{color:var(--muted);font-size:.85rem;text-transform:uppercase}
   .region:has(input:checked){border-color:var(--accent);
     box-shadow:inset 0 0 0 1px var(--accent);background:var(--glow)}
   pre{background:var(--code-bg);color:var(--code-ink);border:1px solid var(--border);
@@ -162,9 +175,12 @@
   ol.steps li::before{counter-increment:step;content:counter(step,decimal-leading-zero);
     position:absolute;left:.8rem;top:.85rem;font-family:ui-monospace,Menlo,Consolas,monospace;
     font-size:.8rem;font-weight:800;color:var(--accent)}
-  /* align-items:start：两卡按内容高度，未测速时左卡不被右卡拉出大块空白 */
+  /* 两卡等高顶/底齐平，底部元素 flex 推到底，空白留中间（桌面规则细化） */
   .phone-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);
-    margin-top:var(--gap);align-items:start}
+    margin-top:var(--gap);align-items:stretch}
+  .phone-grid>.card{display:flex;flex-direction:column}
+  .phone-grid>.card:first-child>.actions{margin-top:auto}
+  .phone-grid>.card:last-child>.hint:last-child{margin-top:auto}
   .phone-grid .card{margin:0}
   .progress{height:6px;border-radius:99px;background:var(--surface2);
     border:1px solid var(--border);overflow:hidden;margin:.7rem 0 .35rem}
@@ -175,6 +191,20 @@
   table.rank th{color:var(--muted);font-size:.76rem;letter-spacing:.06em}
   ol.mini-steps{margin:.4rem 0;padding-left:1.25rem;font-size:.92rem;line-height:1.8}
   @media (max-width:820px){.phone-grid{grid-template-columns:1fr}}
+  /* 模块一上下两排共用同一列宽（>820px 全部双列断点）：左表单/右命令与
+     手机一键/手机脚本分界竖线严格对齐。此块必须排在 .phone-grid 基础
+     定义之后，否则同权重后写的基础定义会覆盖列宽（绿线错位根源）。
+     横向等高同步生效：两排左右卡顶边/底边齐平，底部元素推到底。 */
+  @media (min-width:821px){
+    .layout,.phone-grid{grid-template-columns:minmax(0,1fr) minmax(23rem,.92fr);
+      align-items:stretch}
+    .layout>.card{margin:0}
+    .side{grid-template-rows:minmax(0,1fr)}
+    .layout>.card,.side>.card{display:flex;flex-direction:column;height:100%}
+    .layout>.card>form{display:flex;flex-direction:column;flex:1}
+    .layout>.card .keep-field{margin-top:auto}
+    .side>.card details.alt{margin-top:auto}
+  }
   footer{border-top:1px solid var(--border);width:var(--wrap);margin:0 auto;
     padding:1rem 0 2rem;color:var(--muted);font-size:.85rem}
   footer a{color:var(--accent);font-weight:600;text-decoration:none}
@@ -197,14 +227,17 @@
   .alt-tag{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
     font-size:.72rem;font-weight:700;color:var(--muted);letter-spacing:.02em;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .alt-row pre{margin:0;padding:.42rem .6rem;font-size:.76rem;line-height:1.5;max-height:none}
+  .alt-row{position:relative}
+  .alt-row pre{margin:0;padding:.42rem .6rem;font-size:.76rem;line-height:1.5;
+    height:calc(3*1.5em + .84rem + 2px);max-height:none;overflow:auto;flex:none}
   .btn-mini{padding:.38rem .8rem;font-size:.8rem;border-radius:7px;white-space:nowrap}
-  .alt-row .copied-note{grid-column:2/-1;font-size:.76rem;color:var(--accent);margin:-.15rem 0 .1rem}
+  .alt-row .copied-note{position:absolute;right:4.6rem;bottom:.5rem;z-index:2;
+    font-size:.72rem;color:var(--code-ink);background:var(--code-bg);
+    padding:.1rem .45rem;border-radius:999px;pointer-events:none}
   @media (max-width:640px){
     .module-box{padding:.8rem}
     .alt-row{grid-template-columns:minmax(0,1fr) auto}
     .alt-tag{grid-column:1/-1}
-    .alt-row .copied-note{grid-column:1/-1}
   }
   .keep-field{max-width:14rem}
   [hidden]{display:none!important}
@@ -309,7 +342,7 @@
     box-shadow:inset 0 1px 0 var(--glass-hi)}
   input:focus,select:focus{border-color:var(--accent);
     box-shadow:inset 0 1px 0 var(--glass-hi),0 0 0 4px var(--glow)}
-  .region{background:var(--glass-soft);border:1px solid var(--glass-border);border-radius:16px;
+  .region{background:color-mix(in srgb,var(--accent) 14%,var(--glass));border:1px solid color-mix(in srgb,var(--accent) 55%,var(--glass-border));border-radius:16px;
     -webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);
     box-shadow:inset 0 1px 0 var(--glass-hi);transition:all .18s}
   .region:hover{border-color:var(--accent);transform:translateY(-1px)}
@@ -339,6 +372,32 @@
     :root{--glass:rgba(248,250,255,.92);--glass-strong:rgba(248,250,255,.96);--glass-soft:rgba(248,250,255,.88)}
     :root[data-theme="dark"]{--glass:rgba(22,28,50,.94);--glass-strong:rgba(26,34,60,.97);--glass-soft:rgba(22,28,50,.90)}
     @media (prefers-color-scheme:dark){:root[data-theme="auto"]{--glass:rgba(22,28,50,.94);--glass-strong:rgba(26,34,60,.97);--glass-soft:rgba(22,28,50,.90)}}
+  }
+  /* 等高卡内空缺撑满：外框尺寸不变，内容纵向均匀分布，
+     勾选区/命令框 flex 撑开，不再一整块空白堆中间（展开备选后同理） */
+  @media (min-width:821px){
+    .layout>.card>form{justify-content:space-between;gap:.8rem}
+    .layout>.card>form>fieldset{flex:1 1 0;display:flex;flex-direction:column;margin:0}
+    .layout>.card>form .regions,.phone-grid>.card fieldset .regions{
+      flex:1;align-content:stretch;grid-auto-rows:1fr}
+    .layout>.card>form input,.layout>.card>form select,
+    .phone-grid>.card input{padding:.62rem .7rem}
+    .layout>.card>form .region,.phone-grid>.card .region{padding:.55rem .6rem}
+    .layout>.card .keep-field{margin-top:0;max-width:none}
+    .side>.card{justify-content:space-between;gap:.3rem}
+    .side>.card>pre{flex:1 1 0;min-height:4.2rem}
+    .side>.card details.alt{margin-top:0}
+    .phone-grid>.card{justify-content:space-between;gap:.55rem}
+    .phone-grid>.card>fieldset{flex:1 1 0;display:flex;flex-direction:column;margin:0!important}
+    .phone-grid>.card>pre{flex:1 1 0;min-height:4.2rem}
+    .phone-grid>.card:first-child>.actions,
+    .phone-grid>.card:last-child>.hint:last-child{margin-top:0}
+  }
+  @media (min-width:1024px){
+    .relay-deploy-card,.relay-uninstall-card{justify-content:space-between;gap:.3rem}
+    .relay-deploy-card>pre,.relay-uninstall-card>pre{
+      flex:1 1 0;height:auto;min-height:calc(5*1.6em + 1.3rem + 2px)}
+    .relay-deploy-card details.alt,.relay-uninstall-card details.alt{margin-top:0}
   }
 </style>
 </head>
