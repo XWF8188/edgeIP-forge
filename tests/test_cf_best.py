@@ -97,7 +97,7 @@ class TestDistributionAndFallback(unittest.TestCase):
         md = cf.build_report(self.fake(), ["tw"], 3, "电信", "et.example.io")
         self.assertIn("无落点", md)
         self.assertIn("备选（台湾无落点时先用这些）", md)
-        # 备选按延迟升序：HKG 45 在 KIX 65 前，且标注实际地区
+        # 备选按下载速度优先：HKG 100Mbps 在 KIX 60Mbps 前，且标注实际地区
         self.assertLess(md.index("104.16.2.4"), md.index("104.16.2.3"))
         self.assertIn("| 104.16.2.4:443 | HKG | 香港 | 45 | 100.0 |", md)
         # keep=3 只给 3 个备选，延迟最高的 BKK 不进备选表
@@ -247,9 +247,10 @@ class TestPorts(unittest.TestCase):
                              ports=[443, 2053, 8443])
         self.assertIn("测速端口：443,2053,8443", md)
         self.assertIn("| IP:端口 |", md)
-        # 同一 IP 两个端口是两个组合，都进排名，快的在前
-        self.assertLess(md.index("104.16.3.1:8443"),
-                        md.index("104.16.3.1:443"))
+        # 同一 IP 只留最佳端口进主榜，其余端口行后标注
+        self.assertIn("104.16.3.1:8443", md)
+        self.assertNotIn("104.16.3.1:443", md)
+        self.assertIn("同 IP 其它端口: 443(80ms)", md)
         # 落点分布按组合计数：日本 2 个组合
         self.assertIn("落点分布（确认落点 3 个组合）", md)
         self.assertIn("| 日本 | 2 | NRT 2 |", md)
@@ -266,6 +267,80 @@ class TestPorts(unittest.TestCase):
         ]
         targets = cf.select_speed_targets(rows, ["jp"], 3)
         self.assertEqual(len(targets), 2)  # 同 IP 不同端口不去重
+
+
+class TestDedupeByIp(unittest.TestCase):
+    def wen_japan(self):
+        # Wen 实测形态：日本同一 IP 六个端口 + 另一个日本 IP + 新加坡
+        rows = [
+            {"ip": "172.64.53.190", "port": 2053, "colo": "NRT",
+             "latency_ms": 55, "speed_mbps": 47.9},
+            {"ip": "172.64.53.190", "port": 2083, "colo": "NRT",
+             "latency_ms": 77, "speed_mbps": 46.2},
+            {"ip": "172.64.53.190", "port": 8443, "colo": "NRT",
+             "latency_ms": 42, "speed_mbps": 27.6},
+            {"ip": "172.64.53.190", "port": 2096, "colo": "NRT",
+             "latency_ms": 42, "speed_mbps": 27.0},
+            {"ip": "172.64.53.190", "port": 2087, "colo": "NRT",
+             "latency_ms": 78, "speed_mbps": 23.3},
+            {"ip": "172.64.53.190", "port": 443, "colo": "NRT",
+             "latency_ms": 45, "speed_mbps": 10.3},
+            {"ip": "104.16.9.9", "port": 443, "colo": "NRT",
+             "latency_ms": 60, "speed_mbps": 30.0},
+            {"ip": "162.159.17.0", "port": 8443, "colo": "SIN",
+             "latency_ms": 72, "speed_mbps": 27.8},
+        ]
+        return rows
+
+    def test_region_ranking_one_row_per_ip(self):
+        md = cf.build_report(self.wen_japan(), ["jp"], 5, "电信",
+                             "et.example.io", ports=[443, 2053, 2083, 2087, 2096, 8443])
+        jp = md.split("## 日本")[1].split("##")[0]
+        # keep=5 指不同 IP 个数：日本只有 2 个 IP，主榜 2 行
+        self.assertEqual(jp.count("172.64.53.190"), 1)
+        self.assertIn("172.64.53.190:2053", jp)   # 速度最快的端口进榜
+        self.assertIn("104.16.9.9:443", jp)       # 备选 IP 不再被挤掉
+        # 其余端口行后标注，带延迟
+        self.assertIn("同 IP 其它端口: 2083(77ms) 8443(42ms) 2096(42ms) "
+                      "2087(78ms) 443(45ms)", jp)
+
+    def test_dedupe_best_by_speed_then_latency(self):
+        rows = [
+            {"ip": "1.1.1.1", "port": 443, "colo": "NRT",
+             "latency_ms": 40, "speed_mbps": None},
+            {"ip": "1.1.1.1", "port": 8443, "colo": "NRT",
+             "latency_ms": 90, "speed_mbps": 20},
+            {"ip": "1.1.1.1", "port": 2053, "colo": "NRT",
+             "latency_ms": 50, "speed_mbps": 20},
+        ]
+        entries = cf.dedupe_by_ip(rows)
+        self.assertEqual(len(entries), 1)
+        # 有测速优先于无测速；同速度延迟低的胜
+        self.assertEqual(entries[0][0]["port"], 2053)
+        self.assertEqual([r["port"] for r in entries[0][1]], [8443, 443])
+
+    def test_fallback_dedupes_by_ip(self):
+        md = cf.build_report(self.wen_japan(), ["tw"], 3, "电信",
+                             "et.example.io")
+        fb = md.split("备选（")[1].split("##")[0]
+        self.assertEqual(fb.count("172.64.53.190"), 1)
+        self.assertIn("同 IP 其它端口:", fb)
+        # keep=3 给 3 个不同 IP
+        self.assertIn("104.16.9.9", fb)
+        self.assertIn("162.159.17.0", fb)
+
+    def test_speed_targets_prefer_distinct_ips(self):
+        rows = [{"ip": "172.64.53.190", "port": p, "colo": "NRT",
+                 "latency_ms": 40 + i, "speed_mbps": None}
+                for i, p in enumerate([443, 2053, 2083, 2087, 2096, 8443])]
+        rows += [{"ip": "104.16.9.%d" % i, "port": 443, "colo": "NRT",
+                  "latency_ms": 60 + i, "speed_mbps": None}
+                 for i in range(6)]
+        targets = cf.select_speed_targets(rows, ["jp"], 3)
+        ips = [r["ip"] for r in targets]
+        # 候选名额 keep*2=6，先给不同 IP，不被同 IP 六端口占满
+        self.assertEqual(len(set(ips)), 6)
+        self.assertEqual(ips.count("172.64.53.190"), 1)
 
 
 class TestVersion(unittest.TestCase):
