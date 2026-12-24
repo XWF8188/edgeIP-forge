@@ -163,6 +163,8 @@
   .cmd-label{font-weight:700;font-size:.74rem;letter-spacing:.08em;color:var(--muted);
     text-transform:uppercase;margin:.6rem 0 0}
   .actions{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:.45rem 0 0}
+  .actions-equal{align-items:stretch}
+  .actions-equal .btn{flex:1 1 0}
   .muted{color:var(--muted);font-size:.85rem}
   .notice{border:1px solid var(--border);border-left:3px solid var(--accent);
     background:var(--surface2);border-radius:var(--r-sm);padding:.6rem .8rem;font-size:.85rem;
@@ -187,7 +189,10 @@
   .progress i{display:block;height:100%;width:0;background:var(--accent);
     border-radius:99px;transition:width .25s}
   table.rank{width:100%;border-collapse:collapse;font-size:.9rem;margin:.5rem 0}
-  table.rank th,table.rank td{padding:.42rem .5rem;border-bottom:1px solid var(--border);text-align:left}
+  table.rank th,table.rank td{padding:.42rem .4rem;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+  table.rank th:nth-child(1){width:2.6rem}
+  table.rank th:nth-child(3){width:3.2rem}
+  table.rank th:nth-child(4){width:5.2rem}
   table.rank th{color:var(--muted);font-size:.76rem;letter-spacing:.06em}
   ol.mini-steps{margin:.4rem 0;padding-left:1.25rem;font-size:.92rem;line-height:1.8}
   @media (max-width:820px){.phone-grid{grid-template-columns:1fr}}
@@ -553,8 +558,8 @@
           <input id="phone-top" type="number" value="10" min="3" max="30">
           <p class="hint">结果表保留连接耗时最低的几个。</p></div>
       </div>
-      <div class="actions">
-        <button class="btn" id="phone-start" type="button">关好代理了，开始测速</button>
+      <div class="actions actions-equal">
+        <button class="btn" id="phone-start" type="button">开始测速</button>
         <button class="btn" id="phone-stop" type="button" disabled>停止</button>
       </div>
       <div class="progress" aria-hidden="true"><i id="phone-bar"></i></div>
@@ -1042,7 +1047,7 @@ function cfPhonePlan(sample, ports) {
 
 /* 手机一键测速复制名单：一行一个 IP:端口（端口是实际测的那个）。
    地区浏览器版读不到（CORS + 直连 IP 证书限制），不编造、不拿 IP 归属地冒充。 */
-var CF_PHONE_REGION_UNKNOWN = "未知（脚本版可查）";
+var CF_PHONE_REGION_UNKNOWN = "未知";
 function cfFormatPhoneList(ranked) {
   return (ranked || []).map(function (r) {
     return r.ip + ":" + (r.port || 443);
