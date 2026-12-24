@@ -1,0 +1,127 @@
+# edge-forge
+
+给 Cloudflare 隧道节点和自有 VPS 节点做「入口优化」的两个小工具：
+**CF 多地区优选** 和 **中转 / 自建反代**。v0.1 为本地版，在本地电脑 / 自己服务器上运行。
+
+## 两个模块
+
+### 模块一：CF 多地区优选
+
+原理一句话：Cloudflare 隧道节点的服务器地址可以填 Cloudflare 官方 IP 段里的任意 IP（SNI / Host 仍填隧道域名），所以在本地批量测这些 IP 到你家的延迟、查它们实际落到哪个机房（colo），就能按地区挑出当前最快的入口 IP。
+
+- 扫描 Cloudflare 官方 IP 段，逐个测延迟，并通过 trace 接口确认落点机房；
+- 按地区分组排名，顺序为：日本（NRT / KIX，首选）、韩国（ICN）、香港（HKG）、台湾（TPE）、新加坡（SIN）、荷兰（AMS）、德国（FRA）、美国（LAX / SJC）；
+- 电信、联通分别测（同一 IP 在两条宽带上落点和延迟可能完全不同）；
+- 输出优选 IP 名单：把现有节点行的服务器地址换成优选 IP，SNI / Host 保持隧道域名，其余原样不动；
+- 你的源站在哪台 VPS 不影响优选名单——优选的是「你家到 Cloudflare 边缘」的这一段，几台隧道的节点共用同一份优选结果；
+- 手机关代理也能测：生成器页面有网页一键测（近似连接耗时，分不了地区），
+  也有 a-Shell mini 脚本版（`cf-best.py --phone`，降并发防发热，地区分组完整），见教程「手机测速」一节。
+
+注意：DMIT 的 IP 不能当 CF 优选 IP。优选 IP 必须是 Cloudflare 官方 IP 段内的地址；网上流传的 DMIT「优选 IP」其实是别人架在 DMIT 机器上的反代；模块二可以在你自己的机器上架同样的反代。
+
+### 模块二：中转 / 自建反代
+
+任何 VPS 都能当入口机（日本 / 韩国 / 荷兰小鸡、RN 都行，DMIT 只是线路好的选择，
+没买也能用现有机器）。脚本 `scripts/relay.sh` 在入口机上用 realm 做端口转发，
+两种模式可同时存在、互不覆盖：
+
+- **中转（relay）**：入口机监听端口 → 现有节点服务器，TCP / UDP / 双开，
+  适合直连节点借一台近的机器改善线路；
+- **自建反代（reverse）**：入口机监听端口（默认 443）→ Cloudflare 边缘 IP:443，
+  链路为手机 → 入口机 → Cloudflare → 隧道 → 落地 VPS。和网上公开反代 IP
+  效果相同，区别是机器是自己的，不怕别人停服或看 SNI。目标 CF IP 填模块一
+  测出的优选 IP 最好；
+- POSIX sh，支持 Debian / Ubuntu / Alpine、amd64 / arm64；参数经环境变量
+  `EF_MODE / EF_LISTEN / EF_TARGET / EF_TARGET_PORT / EF_PROTOCOL` 传入；
+- 自动下载 realm（GitHub 官方仓库 zhboner/realm 的 release）、写配置
+  （`/etc/edge-forge/relay.*` 与 `reverse.*` 分开存）、装 systemd 或 OpenRC
+  服务并开机自启；
+- 短码命令 `edge-forge` 显示两种部署信息，`edge-forge uninstall` 卸载全部
+  （只删本项目文件 / 服务）；
+- Surge 里只需把节点地址改成入口机 IP、端口改成监听端口，SNI / Host 保持
+  隧道域名，其余参数不变。NAT 小鸡的监听端口必须用商家映射端口。
+
+想买 DMIT 的话，模块一脚本带机房测速模式（`cf-best.py --dmit`），
+先测东京 / 香港 / 洛杉矶再决定买哪个。
+
+## 目录结构
+
+```
+edge-forge/
+├── README.md            # 本文件
+├── scripts/
+│   ├── cf-best.py       # 本地运行：扫描 CF 官方段、按地区排名、输出优选 IP 名单（另含 DMIT 机房测速模式）
+│   └── relay.sh         # 中转 / 自建反代安装 / 查看 / 卸载脚本（在入口机上运行）
+└── docs/
+    └── tutorial.md      # 小白分步教程：优选、手机测速、DMIT 选型、中转/反代部署与卸载、常见问题
+```
+
+## 快速开始
+
+### 优选（在本地电脑上跑）
+
+1. 先关掉代理（Surge 切到直连或关闭），保证测的是你家宽带到 Cloudflare 的真实延迟；
+2. 在项目目录运行优选脚本（`--domain` 填隧道域名，`--isp` 填当前宽带运营商，
+   地区默认全开且日本置顶）：
+
+   ```sh
+   python3 scripts/cf-best.py --domain tunnel.example.com --isp 电信
+   ```
+
+3. 从结果里挑延迟低、落点机房符合目标地区的 IP，把现有节点行的服务器地址
+   换成这个优选 IP（只改地址，SNI / Host 保持隧道域名，其余原样不动）：
+
+   - 改前地址：`tunnel.example.com`
+   - 改后地址：`104.16.x.x`（优选 IP）
+   - SNI / Host：改前改后都是 `tunnel.example.com`
+4. 晚高峰再测一轮确认，优选 IP 会失效，建议定期重测。
+
+详细步骤见 [docs/tutorial.md](docs/tutorial.md)。
+
+### 中转 / 自建反代（在入口机上跑）
+
+SSH 登录入口机（root，任意 VPS / NAT 小鸡），把 `scripts/relay.sh` 传上去后运行。
+
+自建反代（转发到 Cloudflare，目标填模块一测出的优选 IP）：
+
+```sh
+EF_MODE=reverse EF_LISTEN=443 EF_TARGET=104.16.0.1 EF_TARGET_PORT=443 sh relay.sh
+```
+
+中转（转发到现有节点）：
+
+```sh
+EF_MODE=relay EF_LISTEN=20000 EF_TARGET=203.0.113.10 EF_TARGET_PORT=443 EF_PROTOCOL=both sh relay.sh
+```
+
+- `EF_LISTEN`：入口机监听端口（反代默认 443；NAT 小鸡必须填商家映射端口）；
+- `EF_TARGET` / `EF_TARGET_PORT`：反代填 CF 优选 IP 和 443，中转填节点地址和端口；
+- `EF_PROTOCOL`：中转用 `tcp` / `udp` / `both`（UDP 节点必须含 udp），反代固定 tcp。
+
+安装成功后脚本会打印入口地址、目标和 Surge 改法提示；
+之后随时运行 `edge-forge` 查看两种部署，`edge-forge uninstall` 卸载全部。
+别忘了在商家面板 / 系统防火墙放行监听端口（`both` 时 TCP 和 UDP 都要放行）。
+
+## 本地运行方式
+
+- 优选模块：在本地电脑的终端里运行（需要能直连外网测速，测之前关代理）；
+- 中转 / 反代模块：脚本文件拷到入口机上用 `sh` 运行，需要 root；
+- v0.1 不依赖任何在线服务，配置只存在本机（部署配置在入口机的 `/etc/edge-forge/`）。
+
+## 脚本 URL 说明
+
+v0.1 为本地版，尚未发布到 GitHub，因此现在没有可用的在线脚本 URL，
+请按上面的本地运行方式使用。项目发布后，中转脚本将可通过仓库的 raw 文件地址
+一行命令下载运行，形式如下（发布后以仓库实际地址为准）：
+
+```sh
+# 发布后生效，v0.1 请勿直接使用下面这行
+EF_MODE=reverse EF_LISTEN=443 EF_TARGET=104.16.0.1 EF_TARGET_PORT=443 \
+  sh -c "$(curl -fsSL https://raw.githubusercontent.com/<owner>/edge-forge/main/scripts/relay.sh)"
+```
+
+## 说明
+
+- 优选结果只对「测速的那条宽带、那个时间段」负责，换网络（比如朋友家 WiFi）要重测；
+- 某地区测不到落点是正常现象：任播落点由运营商路由决定，脚本测不到就如实报告，不会拿别的地区凑数；
+- DMIT 选型（Pro / EB / T1）与双线建议见教程。

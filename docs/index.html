@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>edge-forge — CF 多地区优选 + 中转 / 自建反代</title>
+<meta name="description" content="填参数生成本地命令：在本地电脑上扫 Cloudflare 官方 IP 段，按日本/韩国/香港/台湾/新加坡/荷兰/德国/美国分组优选；另含任意 VPS 中转、自建 CF 反代与 DMIT 机房测速命令。">
+<script>
+  (function(){try{var t=localStorage.getItem('cf-theme');if(t==='light'||t==='dark'||t==='auto')document.documentElement.dataset.theme=t;}catch(e){}})();
+</script>
+<style>
+  :root{--bg:#f7f8fc;--surface:#fff;--header:#f4f1ff;--ink:#171b2b;--muted:#74798a;
+    --accent:#7657ef;--accent-dark:#634de3;--border:#e8eaf0;--code-bg:#1c2030;--code-ink:#e8eaf2;
+    --btn-bg:#171b2b;--badge-bg:#e9f8f1;--badge-ink:#457b67;--hover-line:#d6d0f7;
+    --shadow:0 12px 24px rgba(39,48,82,.05);--group-bg:#f2f4fa;color-scheme:light}
+  :root[data-theme="dark"]{--bg:#0f1220;--surface:#171b2b;--header:#1d1a33;--ink:#e8eaf2;
+    --muted:#9aa0b5;--accent:#a99bff;--accent-dark:#c2b8ff;--border:#252a3d;
+    --code-bg:#0b0e18;--code-ink:#d8d2ff;--btn-bg:#7657ef;--badge-bg:#123b2e;--badge-ink:#8fe0be;
+    --hover-line:#4a3f7a;--shadow:0 12px 24px rgba(0,0,0,.35);--group-bg:#131726;color-scheme:dark}
+  @media (prefers-color-scheme:dark){
+    :root[data-theme="auto"]{--bg:#0f1220;--surface:#171b2b;--header:#1d1a33;--ink:#e8eaf2;
+      --muted:#9aa0b5;--accent:#a99bff;--accent-dark:#c2b8ff;--border:#252a3d;
+      --code-bg:#0b0e18;--code-ink:#d8d2ff;--btn-bg:#7657ef;--badge-bg:#123b2e;--badge-ink:#8fe0be;
+      --hover-line:#4a3f7a;--shadow:0 12px 24px rgba(0,0,0,.35);--group-bg:#131726;color-scheme:dark}
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:'DM Sans','Noto Sans SC',-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.55;font-size:16px;-webkit-font-smoothing:antialiased}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;
+    padding:.9rem max(calc((100vw - 1180px)/2),5vw);border-bottom:1px solid var(--border)}
+  .brand{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:18px;
+    font-weight:800;letter-spacing:-.7px;text-decoration:none}
+  .brand i{font-style:normal;font-weight:500;font-size:13px;color:var(--muted);letter-spacing:0}
+  .brand-mark{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;
+    background:#7657ef;color:#fff;font-size:18px;flex:none}
+  .theme-switch{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--border);
+    border-radius:999px;background:var(--surface);flex:none}
+  .theme-switch button{border:0;background:transparent;color:var(--muted);font:inherit;
+    font-size:.8rem;padding:.3rem .75rem;border-radius:999px;cursor:pointer}
+  .theme-switch button[aria-pressed="true"]{background:var(--ink);color:var(--bg);font-weight:700}
+  .theme-switch button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .hero{max-width:1180px;margin:0 auto;padding:3.4rem 5vw 1.6rem}
+  @media (min-width:1240px){.hero{padding-left:0;padding-right:0}}
+  .eyebrow{font-size:10px;letter-spacing:2px;font-weight:800;color:var(--muted);margin:0}
+  .pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:#53d6a6;
+    margin:0 7px 1px 0;box-shadow:0 0 0 4px rgba(83,214,166,.14)}
+  .hero h1{font-size:clamp(2.4rem,6vw,4.2rem);line-height:1.11;letter-spacing:-.055em;
+    margin:1.1rem 0 .9rem;font-weight:800;color:var(--ink)}
+  .hero h1 em{font-style:normal;color:var(--accent)}
+  header .tagline{margin:0;max-width:36rem;font-size:.95rem;line-height:1.9;color:var(--muted)}
+  .stats{margin-top:2rem;background:var(--surface);border:1px solid var(--border);
+    border-radius:16px;display:grid;grid-template-columns:repeat(3,1fr) 1.2fr;
+    padding:1.1rem 1.4rem;align-items:center}
+  .stats>div:not(.stats-note){display:flex;align-items:center;gap:12px;
+    border-right:1px solid var(--border);padding:2px 20px}
+  .stats>div:first-child{padding-left:0}
+  .stats strong{font-size:25px;letter-spacing:-1px;color:var(--ink)}
+  .stats span{font-size:11px;color:var(--muted)}
+  .stats-note{font-size:10px;color:var(--muted);line-height:1.7;text-align:right}
+  main{max-width:1180px;margin:0 auto;padding:1.4rem 5vw 2.5rem}
+  @media (min-width:1240px){main{padding-left:0;padding-right:0}}
+  section{margin:0 0 2.2rem}
+  h2{font-size:1.7rem;letter-spacing:-.04em;color:var(--ink);margin:0 0 1rem;font-weight:800}
+  h3{color:var(--ink);font-size:1.05rem;letter-spacing:-.02em;margin:0 0 .55rem}
+  .card{background:var(--surface);border:1px solid var(--border);
+    border-radius:16px;padding:1.15rem;box-shadow:var(--shadow);margin:0 0 1rem}
+  .card p{margin:.5rem 0;font-size:.92rem;line-height:1.7}
+  .module-head{display:flex;align-items:baseline;gap:.7rem;flex-wrap:wrap;margin-bottom:.4rem}
+  .module-head h2{margin:0}
+  .badge{font-size:.65rem;font-weight:700;line-height:1.35;color:var(--badge-ink);
+    background:var(--badge-bg);border-radius:20px;padding:.22rem .55rem;white-space:nowrap}
+  .badge.dual{background:#7657ef;color:#fff}
+  .lead{color:var(--muted);font-size:.92rem;line-height:1.75;margin:.3rem 0 1rem}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;align-items:start}
+  .side{display:grid;gap:1rem;min-width:0}
+  .side .card{margin:0}
+  @media (min-width:1024px){
+    .layout{grid-template-columns:minmax(0,1.18fr) minmax(23rem,.82fr)}
+    .side{position:sticky;top:1rem}
+  }
+  .field{margin:0 0 .55rem;min-width:0}
+  label{display:block;font-weight:600;font-size:.86rem;color:var(--ink);margin:0 0 .25rem}
+  label .req{color:var(--accent-dark);font-weight:700}
+  input,select{width:100%;padding:.52rem .65rem;border:1px solid var(--border);border-radius:10px;
+    font:inherit;font-size:.92rem;background:var(--surface);color:var(--ink)}
+  input:focus,select:focus{outline:none;border-color:var(--accent);
+    box-shadow:0 0 0 3px rgba(118,87,239,.16)}
+  .hint{color:var(--muted);font-size:.77rem;line-height:1.45;margin:.25rem 0 0}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;align-items:start}
+  fieldset{border:1px solid var(--border);border-radius:13px;background:var(--group-bg);
+    padding:.8rem .9rem;margin:0 0 .7rem;min-width:0}
+  legend{font-weight:700;font-size:.86rem;color:var(--ink);padding:0 .35rem}
+  .regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:.55rem}
+  .region{display:flex;align-items:center;gap:.5rem;background:var(--surface);
+    border:1px solid var(--border);border-radius:11px;padding:.55rem .7rem;cursor:pointer;
+    font-size:.9rem;font-weight:600;margin:0;transition:border-color .18s,background .18s}
+  .region:hover{border-color:var(--hover-line)}
+  .region input{width:auto;accent-color:#7657ef;margin:0;flex:none}
+  .region code{color:var(--muted);font-size:.75rem;font-weight:500}
+  .region:has(input:checked){border-color:var(--accent);background:var(--header);
+    box-shadow:0 0 0 1px var(--accent) inset}
+  .region .first{margin-left:auto}
+  pre{background:var(--code-bg);color:var(--code-ink);border-radius:13px;margin:.55rem 0;
+    padding:.9rem 1rem;overflow:auto;max-height:15rem;font-size:.83rem;line-height:1.55;
+    white-space:pre-wrap;word-break:break-all}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  p code,li code,.hint code{background:var(--header);color:var(--accent-dark);
+    padding:.05rem .35rem;border-radius:5px;font-size:.92em}
+  .btn{display:inline-block;background:var(--btn-bg);color:#fff;border:0;cursor:pointer;
+    padding:.65rem 1.2rem;border-radius:10px;font-weight:700;font-size:.88rem;font:inherit;
+    text-decoration:none;text-align:center;box-shadow:0 7px 20px rgba(23,27,43,.14);
+    transition:transform .18s,box-shadow .18s}
+  .btn:hover{transform:translateY(-1px)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .actions{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center;margin:.7rem 0 0}
+  .muted{color:var(--muted)}
+  .notice{border:1px solid var(--hover-line);background:var(--header);border-radius:13px;
+    padding:.8rem .95rem;font-size:.88rem;line-height:1.7;margin:.8rem 0 0}
+  .notice strong{color:var(--accent-dark)}
+  ol.steps{counter-reset:step;list-style:none;padding:0;margin:0;
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
+  ol.steps li{position:relative;background:var(--surface);border:1px solid var(--border);
+    border-radius:13px;padding:.9rem .95rem .9rem 3.2rem;margin:0;font-size:.92rem;line-height:1.65}
+  ol.steps li::before{counter-increment:step;content:counter(step);position:absolute;left:.8rem;top:.8rem;
+    width:1.7rem;height:1.7rem;border-radius:10px;background:#f0edff;color:#6753d9;font-weight:800;
+    display:flex;align-items:center;justify-content:center}
+  .explain{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+  .explain .card{margin:0}
+  .explain ul{margin:.4rem 0;padding-left:1.15rem;font-size:.92rem;line-height:1.75}
+  .explain li{margin:.35rem 0}
+  .phone-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1rem}
+  .phone-grid .card{margin:0}
+  .progress{height:8px;border-radius:999px;background:var(--group-bg);
+    border:1px solid var(--border);overflow:hidden;margin:.7rem 0 .35rem}
+  .progress i{display:block;height:100%;width:0;background:var(--accent);
+    border-radius:999px;transition:width .25s}
+  table.rank{width:100%;border-collapse:collapse;font-size:.9rem;margin:.5rem 0}
+  table.rank th,table.rank td{padding:.42rem .5rem;border-bottom:1px solid var(--border);
+    text-align:left}
+  table.rank th{color:var(--muted);font-size:.78rem;font-weight:700}
+  table.rank td.ip{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  ol.mini-steps{margin:.4rem 0;padding-left:1.25rem;font-size:.92rem;line-height:1.8}
+  @media (max-width:820px){.phone-grid{grid-template-columns:1fr}}
+  footer{border-top:1px solid var(--border);max-width:1180px;margin:0 auto;
+    padding:1.25rem 5vw 2rem;color:var(--muted);font-size:.85rem}
+  @media (min-width:1240px){footer{padding-left:0;padding-right:0}}
+  footer a{color:var(--accent-dark);font-weight:600;text-decoration:none}
+  [hidden]{display:none!important}
+  @media (max-width:820px){
+    ol.steps{grid-template-columns:1fr}
+    ol.steps li{padding:.7rem .85rem .7rem 3rem}
+    .explain{grid-template-columns:1fr}
+    .stats{grid-template-columns:repeat(3,1fr);padding:.9rem .5rem}
+    .stats>div:not(.stats-note){flex-direction:column;gap:3px;justify-content:center;padding:3px 7px}
+    .stats>div:first-child{padding-left:7px}
+    .stats strong{font-size:21px}
+    .stats-note{display:none}
+  }
+  @media (max-width:640px){
+    body{font-size:15px}
+    .topbar{padding:.7rem 5vw}
+    .brand{font-size:16px}.brand i{display:none}
+    .theme-switch button{padding:.28rem .55rem;font-size:.75rem}
+    .hero{padding:2.2rem 5vw 1rem}
+    .hero h1{font-size:2.5rem;letter-spacing:-.045em}
+    header .tagline{font-size:.9rem}
+    main{padding:1rem 5vw 2rem}
+    section{margin-bottom:1.6rem}
+    h2{font-size:1.4rem}
+    .card{padding:.85rem;border-radius:14px}
+    .row{grid-template-columns:1fr}
+    .regions{grid-template-columns:repeat(2,minmax(0,1fr))}
+    label{font-size:.86rem}
+    input,select{font-size:16px;padding:.55rem .6rem}
+    .hint{font-size:.74rem}
+    pre{font-size:.78rem;max-height:12rem;padding:.8rem}
+    .actions .btn{flex:1 1 9rem}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .btn,.region{transition:none}
+    .btn:hover{transform:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="topbar">
+    <a class="brand" href="#"><span class="brand-mark">✳</span>edge-forge<i>CF 优选 + 中转 / 反代</i></a>
+    <div class="theme-switch" role="group" aria-label="显示模式">
+      <button type="button" data-theme-choice="light" aria-pressed="false">日间</button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false">夜间</button>
+      <button type="button" data-theme-choice="auto" aria-pressed="true">跟随系统</button>
+    </div>
+  </div>
+  <div class="hero">
+    <p class="eyebrow"><span class="pulse"></span>CF BEST IP + RELAY / REVERSE GENERATOR</p>
+    <h1>优选 IP，<em>按地区</em><br>一次测清。</h1>
+    <p class="tagline">在本地电脑上扫 Cloudflare 官方 IP 段，按机房地区分组排名，日本优先；
+      手机关代理也能测（网页一键近似版 / a-Shell mini 脚本完整版）。
+      另含任意 VPS 中转、自建 CF 反代和 DMIT 机房测速。填参数，复制一条本地命令回车就行。</p>
+    <div class="stats">
+      <div><strong>8</strong><span>优选地区</span></div>
+      <div><strong>日本优先</strong><span>默认置顶</span></div>
+      <div><strong>电信 / 联通 / 移动</strong><span>分开测分开用</span></div>
+      <div class="stats-note">本地运行 · 不上传参数<br>SSH 密码不进命令</div>
+    </div>
+  </div>
+</header>
+<main>
+
+<!-- ============ 模块一：CF 多地区优选 ============ -->
+<section id="module-cf">
+  <div class="module-head">
+    <h2>模块一 · CF 多地区优选</h2>
+    <span class="badge dual">日本首选</span>
+  </div>
+  <p class="lead">给 Cloudflare Tunnel 节点（XHTTP / WS）找快的入口 IP：脚本在你本地电脑上
+    扫 CF 官方 IP 段，查每个 IP 实际落到哪个机房，按地区分组测延迟和速度，
+    每地区保留最快的几个，输出优选 IP 名单，你把现有节点行的地址换成优选 IP 即可。</p>
+  <div class="layout">
+    <div class="card">
+      <form id="form-cf" autocomplete="off">
+        <div class="row">
+          <div class="field"><label for="cf-domain">隧道域名 <span class="req">必填</span></label>
+            <input id="cf-domain" placeholder="node.example.com">
+            <p class="hint">你的 Cloudflare Tunnel 绑定的主机名。优选后节点地址填 IP，
+              SNI / Host 还是填这个域名，所以域名必须填对。</p></div>
+          <div class="field"><label for="cf-isp">运营商标签</label>
+            <select id="cf-isp">
+              <option value="telecom" selected>电信</option>
+              <option value="unicom">联通</option>
+              <option value="mobile">移动</option>
+              <option value="other">其它（广电/专线/海外等）</option>
+            </select>
+            <p class="hint">只是给结果打标签、分开存。电信测的优选给电信网络用，
+              联通要换到联通网络下再测一遍。</p></div>
+        </div>
+        <fieldset>
+          <legend>勾选地区</legend>
+          <div class="regions">
+            <label class="region"><input type="checkbox" name="cf-region" value="jp" checked>
+              日本 <code>jp</code><span class="badge first">首选</span></label>
+            <label class="region"><input type="checkbox" name="cf-region" value="kr" checked>
+              韩国 <code>kr</code></label>
+            <label class="region"><input type="checkbox" name="cf-region" value="hk" checked>
+              香港 <code>hk</code></label>
+            <label class="region"><input type="checkbox" name="cf-region" value="tw" checked>
+              台湾 <code>tw</code></label>
+            <label class="region"><input type="checkbox" name="cf-region" value="sg" checked>
+              新加坡 <code>sg</code></label>
+            <label class="region"><input type="checkbox" name="cf-region" value="nl" checked>
+              荷兰 <code>nl</code></label>
+            <label class="region"><input type="checkbox" name="cf-region" value="de" checked>
+              德国 <code>de</code></label>
+            <label class="region"><input type="checkbox" name="cf-region" value="us" checked>
+              美国 <code>us</code></label>
+          </div>
+          <p class="hint">地区指 IP 实际落到的 CF 机房位置，由运营商路由决定，
+            某个地区在你网络下可能一个落点都没有，脚本会如实报告，不会拿别的地区凑数。</p>
+        </fieldset>
+        <div class="row">
+          <div class="field"><label for="cf-keep">每地区保留个数</label>
+            <input id="cf-keep" type="number" value="3" min="1" max="20">
+            <p class="hint">每地区留最快的几个。留 3 个够轮换，留太多只是多几行用不上的。</p></div>
+        </div>
+      </form>
+    </div>
+    <aside class="side" aria-label="模块一生成的命令">
+      <div class="card">
+        <h3>本地运行命令</h3>
+        <pre><code id="cf-cmd"></code></pre>
+        <div class="actions">
+          <button class="btn" id="copy-cf" type="button">复制命令</button>
+          <span class="muted" id="copied-cf" hidden>已复制，去本地电脑的终端粘贴回车。</span>
+        </div>
+        <p class="hint">在本地电脑（你家里/办公室的 PC 或 Mac，不是 VPS；Windows 用 PowerShell / WSL，Mac / Linux 用终端）运行，
+          不是 SSH 到服务器。需要装有 Python 3。</p>
+        <div class="notice"><strong>先看清：</strong>命令里的脚本 URL 要等本项目发布到 GitHub 后才生效。
+          本地版不用等下载链接——把项目里的 <code>scripts/cf-best.py</code> 拿到本地电脑上，
+          直接 <code>python3 cf-best.py --domain 你的域名 …</code> 运行，参数和上面生成的一样。</div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="phone-grid">
+    <div class="card">
+      <h3>手机一键测速（近似版）</h3>
+      <p><strong>先关掉 Surge 等代理</strong>，再点开始。浏览器会对抽样的 CF 官方 IP
+        逐个发连接请求计时（每个测 2 次取快的那次），排出连接最快的几个。</p>
+      <div class="notice"><strong>先说清限制：</strong>这是近似连接耗时——连的是 IP 本身，
+        证书对不上会报错，但报错前花的时间就是连接+TLS 尝试的耗时，照样能比快慢。
+        浏览器读不到落点机房、测不了下载速度、<strong>分不了地区</strong>（不知道落日本还是香港）。
+        随手筛一批快 IP 够用；要按地区分组的准结果，用右边脚本版或电脑版。</div>
+      <div class="row" style="margin-top:.8rem">
+        <div class="field"><label for="phone-sample">抽样个数</label>
+          <input id="phone-sample" type="number" value="200" min="50" max="500">
+          <p class="hint">默认 200。抽越多越可能撞到快 IP，也越费时费流量。</p></div>
+        <div class="field"><label for="phone-top">显示前几个</label>
+          <input id="phone-top" type="number" value="10" min="3" max="30">
+          <p class="hint">结果表保留连接耗时最低的几个。</p></div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="phone-start" type="button">关好代理了，开始测速</button>
+        <button class="btn" id="phone-stop" type="button" disabled>停止</button>
+      </div>
+      <div class="progress" aria-hidden="true"><i id="phone-bar"></i></div>
+      <p class="hint" id="phone-progress">还没开始。测速时别切后台、别锁屏，浏览器会暂停。</p>
+      <div id="phone-result" hidden>
+        <p class="hint" id="phone-result-meta"></p>
+        <table class="rank">
+          <thead><tr><th>排名</th><th>IP</th><th>近似连接耗时</th></tr></thead>
+          <tbody id="phone-result-body"></tbody>
+        </table>
+        <div class="actions">
+          <button class="btn" id="copy-phone-ips" type="button">一键复制 IP 名单</button>
+          <span class="muted" id="copied-phone-ips" hidden>已复制，一行一个 IP。</span>
+        </div>
+        <p class="hint">把节点行地址换成名单里的 IP 逐个试，SNI / Host 保持隧道域名；
+          实际用着最稳的留下。晚高峰再测一轮更准。</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>手机脚本版（完整版，a-Shell mini）</h3>
+      <p>和电脑版同一个脚本，落点地区分组、下载测速全有。手机模式已自动降并发、
+        减抽样，防发热和被运营商限速。</p>
+      <ol class="mini-steps">
+        <li>App Store 装 <strong>a-Shell mini</strong>（免费的终端 App，mini 版体积小）。</li>
+        <li><strong>关掉 Surge 等代理</strong>，打开 a-Shell mini。</li>
+        <li>复制下面这条命令粘贴回车（域名、运营商、地区跟上面表单走）。</li>
+        <li>等它跑完，报告直接显示在终端里，也会存成
+          <code>cf-best-report-时间.md</code> 文件。</li>
+      </ol>
+      <pre><code id="phone-cmd"></code></pre>
+      <div class="actions">
+        <button class="btn" id="copy-phone-cmd" type="button">复制手机版命令</button>
+        <span class="muted" id="copied-phone-cmd" hidden>已复制，去 a-Shell mini 粘贴回车。</span>
+      </div>
+      <p class="hint">命令里的脚本 URL 发布到 GitHub 后生效；本地版把
+        <code>scripts/cf-best.py</code> 传到手机后在 a-Shell mini 里
+        <code>python3 cf-best.py --phone --domain 你的域名 …</code> 运行。
+        测速耗流量、手机会发热，插着电、连 WiFi 测更好；晚高峰测最准。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 模块二：中转 / 自建反代 ============ -->
+<section id="module-dmit">
+  <div class="module-head">
+    <h2>模块二 · 中转 / 自建反代</h2>
+    <span class="badge">任意 VPS 都能当入口</span>
+  </div>
+  <p class="lead">任何 VPS 都能当入口机，不必是 DMIT：日本 / 韩国 / 荷兰小鸡、RN，
+    哪台离你近、线路好就用哪台。两种用法：<strong>中转</strong>把流量转发到你现有的
+    节点服务器；<strong>自建反代</strong>把流量转发到 Cloudflare，链路是
+    手机 → 你的入口机 → Cloudflare → 隧道 → 落地 VPS，和网上公开反代 IP 效果相同，
+    区别是机器是自己的，不怕别人停服。DMIT 只是线路好的选择，没买也能用现有机器；
+    想买 DMIT 的话先测速选机房。</p>
+
+  <div class="card">
+    <h3>① 想买 DMIT？先测速选机房（可选）</h3>
+    <p>在本地电脑（你家里/办公室的 PC 或 Mac，不是 VPS）运行下面这条，脚本会测 DMIT 东京 / 香港 / 洛杉矶三个机房测试 IP
+      在你当前网络下的延迟，帮你决定买哪个机房。运营商标签和模块一共用
+      （当前：<strong id="dmit-isp-label">电信</strong>），电信、联通、移动分别在各自网络下测。</p>
+    <pre><code id="dmit-speed-cmd"></code></pre>
+    <div class="actions">
+      <button class="btn" id="copy-dmit-speed" type="button">复制测速命令</button>
+      <span class="muted" id="copied-dmit-speed" hidden>已复制，去本地电脑的终端粘贴回车。</span>
+    </div>
+    <p class="hint">同样地，脚本 URL 发布到 GitHub 后生效；本地版直接
+      <code>python3 cf-best.py --dmit --isp 标签</code> 运行。</p>
+  </div>
+
+  <div class="layout">
+    <div class="card">
+      <h3>② 部署：中转 / 自建反代</h3>
+      <p class="lead" style="margin-bottom:.8rem">在入口机上开一个监听端口，把进来的流量
+        原样转发出去。客户端改连入口机的 IP + 监听端口，其余参数不变。
+        两种模式可装在同一台机器上共存（监听端口别撞）。</p>
+      <form id="form-relay" autocomplete="off">
+        <div class="field"><label for="deploy-kind">模式</label>
+          <select id="deploy-kind">
+            <option value="reverse" selected>反代到 Cloudflare（隧道节点 XHTTP / WS 用）</option>
+            <option value="relay">中转到节点（直连节点用）</option>
+          </select>
+          <p class="hint">反代：入口机把流量转给 Cloudflare 边缘，再进你的隧道；
+            中转：入口机把流量直接转给现有节点服务器。</p></div>
+        <div class="row">
+          <div class="field"><label for="relay-ip">入口服务器 IP <span class="req">必填</span></label>
+            <input id="relay-ip" placeholder="203.0.113.10">
+            <p class="hint">你自己的任意一台 VPS / NAT 小鸡公网 IP（日本、韩国、RN 都行）。
+              命令用 root 登录它。</p></div>
+          <div class="field"><label for="relay-ssh-port">SSH 端口</label>
+            <input id="relay-ssh-port" type="number" value="22" min="1" max="65535">
+            <p class="hint">入口机的 SSH 端口，默认 22；NAT 小鸡填商家映射的 SSH 端口。</p></div>
+        </div>
+        <div id="fields-reverse">
+          <div class="row">
+            <div class="field"><label for="reverse-listen">监听端口</label>
+              <input id="reverse-listen" type="number" value="443" min="1" max="65535">
+              <p class="hint">入口机对外开的端口，客户端连这个，默认 443。
+                NAT 小鸡必须填商家映射端口（443 多半用不了），并确认防火墙放行。</p></div>
+            <div class="field"><label for="reverse-target-port">目标端口</label>
+              <input id="reverse-target-port" type="number" value="443" min="1" max="65535">
+              <p class="hint">Cloudflare 边缘端口，默认 443，一般不用改。</p></div>
+          </div>
+          <div class="field"><label for="reverse-target">目标 CF IP 或域名 <span class="req">必填</span></label>
+            <input id="reverse-target" placeholder="104.16.x.x（模块一测出的优选 IP）">
+            <p class="hint">流量转给哪个 Cloudflare 入口：填模块一测出的优选 IP 最好，
+              也可以填域名。SNI / Host 仍是你的隧道域名，CF 靠它找到隧道。</p></div>
+        </div>
+        <div id="fields-relay" hidden>
+          <div class="row">
+            <div class="field"><label for="relay-listen">监听端口</label>
+              <input id="relay-listen" type="number" value="8443" min="1" max="65535">
+              <p class="hint">入口机对外开的端口，客户端连这个。选没被占用的；
+                NAT 小鸡必须填商家映射端口，并确认防火墙放行。</p></div>
+            <div class="field"><label for="relay-target-port">目标端口</label>
+              <input id="relay-target-port" type="number" value="443" min="1" max="65535">
+              <p class="hint">目标服务器上节点实际监听的端口。</p></div>
+          </div>
+          <div class="field"><label for="relay-target">目标地址</label>
+            <input id="relay-target" placeholder="目标服务器 IP 或域名">
+            <p class="hint">流量最终要去的地方：你现有节点服务器的 IP 或域名。</p></div>
+          <div class="field"><label for="relay-mode">转发协议</label>
+            <select id="relay-mode">
+              <option value="tcp" selected>TCP（VLESS / AnyTLS 等 TCP 节点）</option>
+              <option value="udp">UDP（MASQUE / Hysteria2 / TUIC 等 UDP 节点）</option>
+              <option value="both">双开（TCP + UDP 同端口都转）</option>
+            </select>
+            <p class="hint">按你节点走的协议选；拿不准就双开，两个都转不冲突。</p></div>
+        </div>
+      </form>
+      <div class="notice"><strong>密码不进命令：</strong>SSH 密码 / 密钥不写进生成的命令，
+        连接时终端会自己问，你当场输入。命令里只有端口、目标地址这类非敏感参数。</div>
+    </div>
+    <aside class="side" aria-label="模块二生成的命令">
+      <div class="card">
+        <h3>部署命令</h3>
+        <pre><code id="relay-cmd"></code></pre>
+        <div class="actions">
+          <button class="btn" id="copy-relay" type="button">复制部署命令</button>
+          <span class="muted" id="copied-relay" hidden>已复制，去本地电脑的终端粘贴回车，按提示输 SSH 密码。</span>
+        </div>
+        <p class="hint">在本地电脑粘贴运行，命令会 SSH 登录入口机部署。
+          脚本 URL 发布到 GitHub 后生效。</p>
+      </div>
+      <div class="card">
+        <h3>卸载（中转 + 反代全部）</h3>
+        <p>不用了就跑这条，只删本项目装的服务和文件，不碰机器上其他东西。</p>
+        <pre><code id="relay-uninstall-cmd"></code></pre>
+        <div class="actions">
+          <button class="btn" id="copy-relay-uninstall" type="button">复制卸载命令</button>
+          <span class="muted" id="copied-relay-uninstall" hidden>已复制，去本地电脑的终端粘贴回车。</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ 大白话说明 ============ -->
+<section id="explain">
+  <h2>先看懂，再动手</h2>
+  <ol class="steps">
+    <li><strong>关代理测速。</strong>测优选和测 DMIT 之前，先把 Surge 等代理关掉，
+      不然测的是代理绕了一圈的速度，结果全废。</li>
+    <li><strong>晚高峰测。</strong>白天快的 IP 晚上可能堵。挑晚上 8–11 点测，
+      测出来的才是你真正用的时候的速度。</li>
+    <li><strong>定期重测。</strong>优选 IP 会失效、会变慢，过几周或感觉变卡时重跑一遍换新的。</li>
+  </ol>
+  <div class="explain" style="margin-top:1rem">
+    <div class="card">
+      <h3>优选到底在优选什么</h3>
+      <ul>
+        <li>你的隧道域名在 Cloudflare 后面，CF 全球机房都能接这个域名。
+          域名解析给你的 IP 只是其中一个，未必是最快的那个入口。</li>
+        <li><strong>优选 IP 必须是 CF 官方 IP 段里的地址。</strong>只有 CF 自己的 IP
+          才认你的隧道域名；随便填一个快 IP 进去，对方根本不知道你的域名是谁。</li>
+        <li>用法：节点配置里<strong>地址填优选 IP，SNI / Host 填隧道域名</strong>。
+          CF 收到连接看 SNI 就知道该把流量交给哪个隧道，所以换 IP 不用改服务端任何东西。</li>
+        <li>手动替换示例（只改地址这一处，其余原样不动）：<br>
+          改前地址 <code>node.example.com</code> → 改后地址 <code>104.16.x.x</code>（优选 IP）；<br>
+          SNI / Host 改前改后都是 <code>node.example.com</code>。</li>
+        <li>源站（你的 VPS）在哪个国家不影响优选名单：四台机器的隧道共用同一份优选结果，
+          区别只是各自的隧道域名。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>几个容易踩的坑</h3>
+      <ul>
+        <li><strong>DMIT 的 IP 不能当优选 IP。</strong>它不是 CF 的 IP，填进节点地址
+          CF 不认。网上流传的 DMIT「优选 IP」其实是别人架在 DMIT 机器上的反代；
+          模块二可以让你在自己的机器上架同样的反代，入口完全在自己手里。</li>
+        <li><strong>任播落点由运营商决定。</strong>同一个 CF IP，电信可能落日本、
+          联通可能落美国。脚本按实际落点分组，所以某地区在你网络下可能没有落点，
+          这是正常现象，不是脚本坏了；换个运营商网络测结果可能完全不同。</li>
+        <li><strong>DMIT 只有东京 / 香港 / 洛杉矶三个机房</strong>（以官网在售为准），
+          没有韩国、荷兰这些选项，测速就是在这三个里挑。</li>
+        <li><strong>优选 IP 会失效。</strong>CF 会调整路由，今天最快的过段时间可能变慢甚至连不上，
+          所以每地区多留几个备用，变卡就重测换一批。</li>
+        <li>电信、联通、移动分开测、分开用：在电信网络测出的优选，拿到联通网络上可能很慢。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+<footer>
+  <p>edge-forge v0.1（本地版）· 通用网络工具，请仅在你拥有或获授权管理的服务器上使用，
+    并遵守所在地区法律法规。</p>
+</footer>
+<script>
+"use strict";
+/* === generator-logic-start（纯函数，可被 node 抽取/require 测试，无 DOM 依赖）=== */
+var CF_RAW_PY = "https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py";
+var CF_RAW_SH = "https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/relay.sh";
+var CF_REGIONS = ["jp", "kr", "hk", "tw", "sg", "nl", "de", "us"];
+var CF_ISPS = ["telecom", "unicom", "mobile", "other"];
+
+/* 单引号包裹转义：值里的单引号写成 '\''，其余字符在单引号内全部是字面量 */
+function cfShellQuote(v) {
+  return "'" + String(v).replace(/'/g, "'\\''") + "'";
+}
+/* 已单引号包裹的字符串再嵌进本地双引号时，\ " $ ` 仍会被本地 shell 处理，先转义一层 */
+function cfDoubleQuoteEscape(s) {
+  return String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"')
+    .replace(/\$/g, "\\$").replace(/`/g, "\\`");
+}
+function cfTrim(v) {
+  return v === null || v === undefined ? "" : String(v).trim();
+}
+function cfKeep(v) {
+  var n = parseInt(v, 10);
+  if (!isFinite(n) || n < 1) n = 3;
+  if (n > 20) n = 20;
+  return n;
+}
+function cfIsp(v) {
+  v = cfTrim(v);
+  return CF_ISPS.indexOf(v) >= 0 ? v : "other";
+}
+function cfRegionList(regions) {
+  if (!regions) return [];
+  var list = Array.isArray(regions) ? regions : String(regions).split(",");
+  var seen = {}, out = [];
+  /* 按固定顺序 jp,kr,hk,tw,sg,nl,de,us 输出（日本置顶），忽略未知代码与重复 */
+  CF_REGIONS.forEach(function (code) {
+    list.forEach(function (r) {
+      if (cfTrim(r).toLowerCase() === code && !seen[code]) {
+        seen[code] = true; out.push(code);
+      }
+    });
+  });
+  return out;
+}
+
+/* 模块一：CF 多地区优选命令。域名为空返回 ""，由页面显示提示。 */
+function buildCfCommand(opts) {
+  opts = opts || {};
+  var domain = cfTrim(opts.domain);
+  if (!domain) return "";
+  var parts = [
+    "curl -fsSL " + CF_RAW_PY + " -o cf-best.py",
+    "python3 cf-best.py --domain " + cfShellQuote(domain)
+      + " --isp " + cfShellQuote(cfIsp(opts.isp))
+  ];
+  var regions = cfRegionList(opts.regions);
+  if (regions.length) parts[1] += " --regions " + cfShellQuote(regions.join(","));
+  parts[1] += " --keep " + cfKeep(opts.keep);
+  return parts.join(" && ");
+}
+
+/* 模块二①：DMIT 机房测速命令 */
+function buildDmitSpeedCommand(opts) {
+  opts = opts || {};
+  return "curl -fsSL " + CF_RAW_PY + " -o cf-best.py"
+    + " && python3 cf-best.py --dmit --isp " + cfShellQuote(cfIsp(opts.isp));
+}
+
+/* ssh 目标：安全字符（IP / 主机名）直接写，其余单引号包裹，防注入 */
+function cfSshTarget(ip) {
+  ip = cfTrim(ip);
+  return /^[A-Za-z0-9._:\[\]-]+$/.test(ip) ? ip : cfShellQuote(ip);
+}
+function cfPort(v, fallback) {
+  var n = parseInt(v, 10);
+  if (!isFinite(n) || n < 1 || n > 65535) n = fallback;
+  return n;
+}
+
+/* 模块二②：中转 / 自建反代部署命令。IP / 目标为空返回 ""，由页面显示提示。
+   参数经 env 传入；SSH 密码/密钥不进命令。kind: relay | reverse。 */
+function buildRelayCommand(opts) {
+  opts = opts || {};
+  var ip = cfTrim(opts.ip), target = cfTrim(opts.targetHost);
+  if (!ip || !target) return "";
+  var kind = cfTrim(opts.kind) === "reverse" ? "reverse" : "relay";
+  var protocol = cfTrim(opts.mode);
+  if (kind === "reverse") protocol = "tcp";
+  else if (["tcp", "udp", "both"].indexOf(protocol) < 0) protocol = "tcp";
+  var env = "EF_MODE=" + cfShellQuote(kind)
+    + " EF_LISTEN=" + cfShellQuote(cfPort(opts.listenPort, kind === "reverse" ? 443 : 8443))
+    + " EF_TARGET=" + cfShellQuote(target)
+    + " EF_TARGET_PORT=" + cfShellQuote(cfPort(opts.targetPort, 443))
+    + " EF_PROTOCOL=" + cfShellQuote(protocol);
+  var remote = "curl -fsSL " + CF_RAW_SH + " | env " + env + " sh";
+  return "ssh -p " + cfPort(opts.sshPort, 22) + " root@" + cfSshTarget(ip)
+    + " \"" + cfDoubleQuoteEscape(remote) + "\"";
+}
+
+/* 模块二②：卸载命令（中转 + 反代全部）。IP 为空返回 ""。 */
+function buildRelayUninstallCommand(opts) {
+  opts = opts || {};
+  var ip = cfTrim(opts.ip);
+  if (!ip) return "";
+  var remote = "curl -fsSL " + CF_RAW_SH + " | env ACTION=uninstall sh";
+  return "ssh -p " + cfPort(opts.sshPort, 22) + " root@" + cfSshTarget(ip)
+    + " \"" + cfDoubleQuoteEscape(remote) + "\"";
+}
+
+/* 手机一键测：CF 官方 IPv4 段（与脚本内置列表一致） */
+var CF_RANGES_V4 = [
+  "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22",
+  "141.101.64.0/18", "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20",
+  "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+  "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22"
+];
+function cfIpToInt(ip) {
+  return ip.split(".").reduce(function (acc, part) {
+    return acc * 256 + parseInt(part, 10);
+  }, 0);
+}
+function cfIntToIp(n) {
+  return [Math.floor(n / 16777216) % 256, Math.floor(n / 65536) % 256,
+          Math.floor(n / 256) % 256, n % 256].join(".");
+}
+function cfClampInt(v, fallback, min, max) {
+  var n = parseInt(v, 10);
+  if (!isFinite(n)) n = fallback;
+  return Math.max(min, Math.min(max, n));
+}
+/* 每段均匀抽样（保证各段覆盖），rand 可注入以便测试；去重、打乱顺序 */
+function cfSampleIps(ranges, total, rand) {
+  rand = rand || Math.random;
+  total = cfClampInt(total, 200, 1, 5000);
+  var per = Math.max(1, Math.floor(total / ranges.length));
+  var seen = {}, ips = [];
+  ranges.forEach(function (cidr) {
+    var parts = cidr.split("/"), base = cfIpToInt(parts[0]);
+    var size = Math.pow(2, 32 - parseInt(parts[1], 10));
+    var want = Math.min(per, size), picked = 0, guard = 0;
+    while (picked < want && guard < want * 20) {
+      guard++;
+      var ip = cfIntToIp(base + Math.floor(rand() * size));
+      if (seen[ip]) continue;
+      seen[ip] = true; ips.push(ip); picked++;
+    }
+  });
+  for (var i = ips.length - 1; i > 0; i--) {
+    var j = Math.floor(rand() * (i + 1)), t = ips[i];
+    ips[i] = ips[j]; ips[j] = t;
+  }
+  return ips;
+}
+/* 结果排名：同 IP 多次测量取最小耗时，升序，取前 topN；无效耗时（null/超时）丢弃 */
+function cfRankResults(rows, topN) {
+  var best = {};
+  (rows || []).forEach(function (r) {
+    if (!r || !r.ip || typeof r.ms !== "number" || !isFinite(r.ms) || r.ms < 0) return;
+    if (best[r.ip] === undefined || r.ms < best[r.ip]) best[r.ip] = r.ms;
+  });
+  return Object.keys(best).map(function (ip) {
+    return { ip: ip, ms: best[ip] };
+  }).sort(function (a, b) { return a.ms - b.ms; })
+    .slice(0, cfClampInt(topN, 10, 1, 100));
+}
+
+/* 手机脚本版命令：与模块一同参数，加 --phone。域名为空返回 ""。 */
+function buildPhoneCommand(opts) {
+  opts = opts || {};
+  var domain = cfTrim(opts.domain);
+  if (!domain) return "";
+  var parts = [
+    "curl -fsSL " + CF_RAW_PY + " -o cf-best.py",
+    "python3 cf-best.py --phone --domain " + cfShellQuote(domain)
+      + " --isp " + cfShellQuote(cfIsp(opts.isp))
+  ];
+  var regions = cfRegionList(opts.regions);
+  if (regions.length) parts[1] += " --regions " + cfShellQuote(regions.join(","));
+  parts[1] += " --keep " + cfKeep(opts.keep);
+  return parts.join(" && ");
+}
+
+var CFForge = {
+  RAW_PY: CF_RAW_PY,
+  RAW_SH: CF_RAW_SH,
+  REGIONS: CF_REGIONS,
+  ISPS: CF_ISPS,
+  shellQuote: cfShellQuote,
+  buildCfCommand: buildCfCommand,
+  buildDmitSpeedCommand: buildDmitSpeedCommand,
+  buildRelayCommand: buildRelayCommand,
+  buildRelayUninstallCommand: buildRelayUninstallCommand,
+  RANGES_V4: CF_RANGES_V4,
+  sampleIps: cfSampleIps,
+  rankResults: cfRankResults,
+  clampInt: cfClampInt,
+  buildPhoneCommand: buildPhoneCommand
+};
+if (typeof window !== "undefined") window.CFForge = CFForge;
+if (typeof module !== "undefined" && module.exports) module.exports = CFForge;
+/* === generator-logic-end === */
+
+/* === DOM 初始化（node 加载时跳过）=== */
+if (typeof document !== "undefined") {
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    function val(id) { return $(id).value.trim(); }
+
+    function renderCf() {
+      var regions = [];
+      document.querySelectorAll('input[name="cf-region"]:checked').forEach(function (el) {
+        regions.push(el.value);
+      });
+      var cmd = "";
+      if (!val("cf-domain")) {
+        $("cf-cmd").textContent = "先填隧道域名，填好这里自动生成命令。";
+      } else if (!regions.length) {
+        $("cf-cmd").textContent = "至少勾选一个地区，勾好这里自动生成命令。";
+      } else {
+        cmd = CFForge.buildCfCommand({
+          domain: val("cf-domain"),
+          isp: val("cf-isp"),
+          regions: regions,
+          keep: val("cf-keep")
+        });
+        $("cf-cmd").textContent = cmd;
+      }
+      $("copy-cf").disabled = !cmd;
+      $("copied-cf").hidden = true;
+      /* 手机脚本版命令与模块一共用表单参数 */
+      var phoneCmd = regions.length ? CFForge.buildPhoneCommand({
+        domain: val("cf-domain"), isp: val("cf-isp"),
+        regions: regions, keep: val("cf-keep")
+      }) : "";
+      $("phone-cmd").textContent = phoneCmd
+        || "先填隧道域名并至少勾选一个地区，填好这里自动生成手机版命令。";
+      $("copy-phone-cmd").disabled = !phoneCmd;
+      $("copied-phone-cmd").hidden = true;
+      /* 模块二测速与模块一共用运营商标签 */
+      $("dmit-speed-cmd").textContent =
+        CFForge.buildDmitSpeedCommand({ isp: val("cf-isp") });
+      var sel = $("cf-isp");
+      $("dmit-isp-label").textContent = sel.options[sel.selectedIndex].text;
+      $("copied-dmit-speed").hidden = true;
+    }
+
+    function renderRelay() {
+      var ip = val("relay-ip"), kind = val("deploy-kind");
+      var reverse = kind === "reverse";
+      $("fields-reverse").hidden = !reverse;
+      $("fields-relay").hidden = reverse;
+      var target = reverse ? val("reverse-target") : val("relay-target");
+      var cmd = CFForge.buildRelayCommand({
+        kind: kind,
+        ip: ip,
+        sshPort: val("relay-ssh-port"),
+        listenPort: reverse ? val("reverse-listen") : val("relay-listen"),
+        targetHost: target,
+        targetPort: reverse ? val("reverse-target-port") : val("relay-target-port"),
+        mode: val("relay-mode")
+      });
+      if (!ip) {
+        $("relay-cmd").textContent = "先填入口服务器 IP，填好这里自动生成部署命令。";
+      } else if (!target) {
+        $("relay-cmd").textContent = reverse
+          ? "再填目标 CF IP 或域名（模块一测出的优选 IP），填好这里自动生成部署命令。"
+          : "再填目标地址（流量要转发到哪台机器），填好这里自动生成部署命令。";
+      } else {
+        $("relay-cmd").textContent = cmd;
+      }
+      $("copy-relay").disabled = !cmd;
+
+      var uninstall = CFForge.buildRelayUninstallCommand({
+        ip: ip, sshPort: val("relay-ssh-port")
+      });
+      $("relay-uninstall-cmd").textContent = uninstall
+        || "先填入口服务器 IP，填好这里自动生成卸载命令。";
+      $("copy-relay-uninstall").disabled = !uninstall;
+      $("copied-relay").hidden = true;
+      $("copied-relay-uninstall").hidden = true;
+    }
+
+    function render() { renderCf(); renderRelay(); }
+
+    /* 一键复制：clipboard 失败时降级为选中文本，用户手动复制 */
+    function bindCopy(btnId, codeId, doneId) {
+      $(btnId).addEventListener("click", function () {
+        var el = $(codeId), text = el.textContent;
+        function done() { $(doneId).hidden = false; }
+        function selectText() {
+          var range = document.createRange();
+          range.selectNodeContents(el);
+          var sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          try { document.execCommand("copy"); } catch (e) {}
+          done();
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done, selectText);
+        } else {
+          selectText();
+        }
+      });
+    }
+    bindCopy("copy-cf", "cf-cmd", "copied-cf");
+    bindCopy("copy-phone-cmd", "phone-cmd", "copied-phone-cmd");
+    bindCopy("copy-dmit-speed", "dmit-speed-cmd", "copied-dmit-speed");
+    bindCopy("copy-relay", "relay-cmd", "copied-relay");
+    bindCopy("copy-relay-uninstall", "relay-uninstall-cmd", "copied-relay-uninstall");
+
+    document.querySelectorAll("input, select").forEach(function (el) {
+      el.addEventListener("input", render);
+      el.addEventListener("change", render);
+    });
+    ["form-cf", "form-relay"].forEach(function (id) {
+      $(id).addEventListener("submit", function (e) { e.preventDefault(); });
+    });
+    render();
+
+    /* 手机一键测速（近似版）：fetch(no-cors) 对 https://<IP>/ 计时。
+       连 IP 本身证书对不上会报错，但报错前的耗时≈连接+TLS 尝试耗时，可比快慢；
+       超时（AbortController 触发）视为测不到，丢弃。读不到落点、测不了下载速度。 */
+    var phoneRunning = false, phoneStop = false, phoneIpsText = "";
+    function phoneMeasureOnce(ip, timeoutMs) {
+      return new Promise(function (resolve) {
+        var controller = typeof AbortController !== "undefined"
+          ? new AbortController() : null;
+        var timedOut = false;
+        var timer = setTimeout(function () {
+          timedOut = true;
+          if (controller) controller.abort();
+        }, timeoutMs);
+        var start = performance.now();
+        var opts = { mode: "no-cors", cache: "no-store" };
+        if (controller) opts.signal = controller.signal;
+        fetch("https://" + ip + "/", opts).then(function () {
+          clearTimeout(timer);
+          resolve(performance.now() - start);
+        }, function () {
+          clearTimeout(timer);
+          var ms = performance.now() - start;
+          /* 证书错误等快速失败计入耗时；超时中止不算 */
+          resolve(!timedOut && ms < timeoutMs ? ms : null);
+        });
+      });
+    }
+    function phoneRenderResult(ranked, ispLabel, total) {
+      var now = new Date();
+      var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+      $("phone-result-meta").textContent =
+        "运营商标签：" + ispLabel + " · 时间：" + now.getFullYear() + "-"
+        + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + " "
+        + pad(now.getHours()) + ":" + pad(now.getMinutes())
+        + " · 抽样 " + total + " 个，测到 " + ranked.length + " 个（近似连接耗时，无地区信息）";
+      var body = $("phone-result-body");
+      body.innerHTML = "";
+      ranked.forEach(function (r, i) {
+        var tr = document.createElement("tr");
+        [String(i + 1), r.ip, Math.round(r.ms) + " ms"].forEach(function (text, j) {
+          var td = document.createElement("td");
+          if (j === 1) td.className = "ip";
+          td.textContent = text;
+          tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+      phoneIpsText = ranked.map(function (r) { return r.ip; }).join("\n");
+      $("phone-result").hidden = !ranked.length;
+      $("copied-phone-ips").hidden = true;
+    }
+    $("phone-start").addEventListener("click", function () {
+      if (phoneRunning) return;
+      phoneRunning = true; phoneStop = false;
+      $("phone-start").disabled = true;
+      $("phone-stop").disabled = false;
+      $("phone-result").hidden = true;
+      var sample = CFForge.clampInt(val("phone-sample"), 200, 50, 500);
+      var topN = CFForge.clampInt(val("phone-top"), 10, 3, 30);
+      var ips = CFForge.sampleIps(CFForge.RANGES_V4, sample);
+      var rows = [], done = 0, idx = 0;
+      var sel = $("cf-isp");
+      var ispLabel = sel.options[sel.selectedIndex].text;
+      function progress() {
+        $("phone-bar").style.width =
+          Math.round(done / ips.length * 100) + "%";
+        $("phone-progress").textContent = "已测 " + done + " / " + ips.length
+          + " 个 IP（每个测 2 次取快的那次）…别切后台、别锁屏。";
+      }
+      progress();
+      function worker() {
+        if (phoneStop || idx >= ips.length) return Promise.resolve();
+        var ip = ips[idx++];
+        return phoneMeasureOnce(ip, 3000).then(function (ms1) {
+          if (ms1 !== null) rows.push({ ip: ip, ms: ms1 });
+          if (phoneStop) return null;
+          return phoneMeasureOnce(ip, 3000);
+        }).then(function (ms2) {
+          if (ms2 !== null && ms2 !== undefined) rows.push({ ip: ip, ms: ms2 });
+          done++; progress();
+          return worker();
+        });
+      }
+      var workers = [];
+      for (var i = 0; i < 20; i++) workers.push(worker());
+      Promise.all(workers).then(function () {
+        phoneRunning = false;
+        $("phone-start").disabled = false;
+        $("phone-stop").disabled = true;
+        var ranked = CFForge.rankResults(rows, topN);
+        $("phone-progress").textContent = phoneStop
+          ? "已停止，下面是已测部分的排名。"
+          : "测完了。下面是近似连接耗时最低的 " + ranked.length + " 个。";
+        if (!ranked.length) {
+          $("phone-progress").textContent =
+            "一个都没测到：确认代理已关、网络能直连外网，再重试；"
+            + "还不行就用右边脚本版或电脑版。";
+        }
+        phoneRenderResult(ranked, ispLabel, ips.length);
+      });
+    });
+    $("phone-stop").addEventListener("click", function () {
+      phoneStop = true;
+      $("phone-stop").disabled = true;
+    });
+    $("copy-phone-ips").addEventListener("click", function () {
+      function done() { $("copied-phone-ips").hidden = false; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(phoneIpsText).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = phoneIpsText;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+
+    /* 主题三档：日间 / 夜间 / 跟随系统（默认），localStorage 记住 */
+    var buttons = document.querySelectorAll("[data-theme-choice]");
+    function applyTheme(t) {
+      document.documentElement.dataset.theme = t;
+      buttons.forEach(function (b) {
+        b.setAttribute("aria-pressed", String(b.dataset.themeChoice === t));
+      });
+    }
+    applyTheme(document.documentElement.dataset.theme || "auto");
+    buttons.forEach(function (b) {
+      b.addEventListener("click", function () {
+        var t = b.dataset.themeChoice;
+        applyTheme(t);
+        try { localStorage.setItem("cf-theme", t); } catch (e) {}
+      });
+    });
+  })();
+}
+</script>
+</body>
+</html>
