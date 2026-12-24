@@ -390,14 +390,14 @@ class TestVersion(unittest.TestCase):
                 cf.parse_args(["--version"])
         self.assertEqual(cm.exception.code, 0)
         self.assertEqual(out.getvalue().strip(),
-                         "edge-forge cf-best %s" % cf.__version__)
+                         "edgeIP-forge cf-best %s" % cf.__version__)
 
     def test_report_header_has_version(self):
         rows = [{"ip": "104.16.5.1", "port": 443, "colo": "NRT",
                  "latency_ms": 80, "speed_mbps": 50}]
         md = cf.build_report(rows, ["jp"], 3, "电信", "t.example.com",
                              ports=[443])
-        self.assertIn("- 脚本版本：edge-forge cf-best %s" % cf.__version__, md)
+        self.assertIn("- 脚本版本：edgeIP-forge cf-best %s" % cf.__version__, md)
 
 
 class TestReportOutputPath(unittest.TestCase):

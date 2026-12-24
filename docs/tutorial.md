@@ -1,4 +1,4 @@
-# edge-forge 小白教程
+# edgeIP-forge 小白教程
 
 这份教程分四部分：**CF 优选**（在本地电脑上操作）、**手机测速**（关代理在手机上测，
 网页一键近似版 / a-Shell mini 脚本完整版）、**DMIT 买机选型**（可选，想买 DMIT 时看）、
@@ -63,9 +63,9 @@ Windows 版下载失败时先别继续跑、换备选重试，
 查版本，报告头也带版本号。手动下载地址（relay.sh 把文件名换掉即可）：
 
 - https://edge.weibreeze.com/cf-best.py（主地址）
-- https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/cf-best.py
-- https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py
-- https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/cf-best.py
+- https://cdn.jsdelivr.net/gh/XWF8188/edgeIP-forge@main/scripts/cf-best.py
+- https://raw.githubusercontent.com/XWF8188/edgeIP-forge/main/scripts/cf-best.py
+- https://cdn.statically.io/gh/XWF8188/edgeIP-forge/main/scripts/cf-best.py
 
 参数大白话：`--domain` 填你的隧道域名（必填）；其余都有默认值、不用填——
 运营商标签默认电信（不是电信加 `--isp 联通` / `--isp 移动` / `--isp 其它`，
@@ -260,7 +260,7 @@ edge.weibreeze.com 下载脚本所以命令短；主地址不通时把命令里�
 换成 jsDelivr / raw / statically 镜像，页面有说明）。
 也可以把项目里的 `scripts/relay.sh` 传到入口机上
 （scp、面板文件管理、或直接把内容粘贴存成文件都可以），然后按模式运行。
-查部署脚本版本：入口机上 `edge-forge version`。
+查部署脚本版本：入口机上 `edgeIP-forge version`。
 
 自建反代（把 `104.16.0.1` 换成模块一测出的优选 IP）：
 
@@ -276,10 +276,10 @@ EF_MODE=relay EF_LISTEN=20000 EF_TARGET=203.0.113.10 EF_TARGET_PORT=443 EF_PROTO
 
 脚本会自动：下载 realm、写配置、装服务（systemd 或 OpenRC，
 按系统自动判断）并设开机自启。两种模式配置分开存
-（`/etc/edge-forge/relay.*` 和 `reverse.*`），装第二种不会覆盖第一种。
+（`/etc/edgeIP-forge/relay.*` 和 `reverse.*`），装第二种不会覆盖第一种。
 
 成功长什么样：最后打印「安装成功」，并列出入口地址、目标，
-以及 Surge 改法提示。之后随时在入口机运行 `edge-forge` 能看到两种部署信息。
+以及 Surge 改法提示。之后随时在入口机运行 `edgeIP-forge` 能看到两种部署信息。
 
 也可以用生成器网页：模块二选模式、填入口 IP 和参数，复制生成的命令
 在本地电脑粘贴运行，它会自动 SSH 登录入口机部署，密码当场输入、不进命令。
@@ -309,11 +309,12 @@ NAT 小鸡先确认监听端口在商家映射列表里。这一步漏了服务�
 在哪操作：入口机的终端（root）。
 
 ```sh
-edge-forge uninstall
+edgeIP-forge uninstall
 ```
 
-中转和反代全部删掉：只删本项目的服务、配置（`/etc/edge-forge/`）、
-realm 二进制和 `edge-forge` 短码，机器上其它东西一概不动。
+中转和反代全部删掉：只删本项目的服务、配置（`/etc/edgeIP-forge/`）、
+realm 二进制和 `edgeIP-forge` 短码，机器上其它东西一概不动。
+改名前旧版 edge-forge 装的部署（`/etc/edge-forge/`）也会一并卸干净。
 卸载后 Surge 里把节点切回原节点行即可。
 想换目标或端口不用先卸载：改参数重跑一遍对应模式的安装命令就会覆盖更新，
 另一种模式不受影响。
@@ -356,7 +357,7 @@ SNI / Host 保持隧道域名，其余与原节点相同。
 
 按顺序查：① 商家面板 / 防火墙放行监听端口了吗（both 时 TCP+UDP；
 NAT 小鸡监听端口在映射列表里吗）；
-② 在入口机运行 `edge-forge`，服务状态是运行中吗，目标地址端口对吗；
+② 在入口机运行 `edgeIP-forge`，服务状态是运行中吗，目标地址端口对吗；
 ③ 现有节点本身还活着吗（先切回原节点行试；反代模式再确认目标 CF IP 还能用，
 优选 IP 会失效，失效就重测换一个重跑反代安装）；
 ④ Surge 里地址、端口改对了吗，SNI / Host 有没有被误改。

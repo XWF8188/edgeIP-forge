@@ -1,5 +1,5 @@
 #!/bin/sh
-# edge-forge / relay.sh
+# edgeIP-forge / relay.sh
 #
 # 在任何 Debian / Ubuntu / Alpine VPS 或 NAT 小鸡（amd64 / arm64）上用 realm
 # 做端口转发，两种模式可同时存在、互不覆盖：
@@ -17,7 +17,7 @@
 
 set -eu
 
-EF_VERSION=0.1.11
+EF_VERSION=0.1.0
 ACTION=${ACTION:-install}
 # 新参数 EF_* 优先，旧参数名兼容
 EF_MODE=${EF_MODE:-relay}
@@ -27,13 +27,17 @@ EF_TARGET_PORT=${EF_TARGET_PORT:-${TARGET_PORT:-}}
 EF_PROTOCOL=${EF_PROTOCOL:-${MODE:-both}}
 REALM_VERSION=${REALM_VERSION:-v2.6.2}
 
-BIN=/usr/local/bin/edge-forge-relay
-SHORTCODE=/usr/local/bin/edge-forge
-CONF_DIR=/etc/edge-forge
+BIN=/usr/local/bin/edgeIP-forge-relay
+SHORTCODE=/usr/local/bin/edgeIP-forge
+CONF_DIR=/etc/edgeIP-forge
+# 旧版（改名前 edge-forge）路径：查看/卸载时一并检测，旧装的也能卸干净
+OLD_BIN=/usr/local/bin/edge-forge-relay
+OLD_SHORTCODE=/usr/local/bin/edge-forge
+OLD_CONF_DIR=/etc/edge-forge
 
 usage() {
     cat <<EOF
-edge-forge relay $EF_VERSION
+edgeIP-forge relay $EF_VERSION
 用法（参数经环境变量传入，需要 root）：
 
   安装 / 更新中转（转发到现有节点）：
@@ -44,8 +48,8 @@ edge-forge relay $EF_VERSION
     EF_MODE=reverse EF_LISTEN=443 EF_TARGET=104.16.0.1 EF_TARGET_PORT=443 \
       sh relay.sh
 
-  查看部署信息：  ACTION=info sh relay.sh   （或直接运行 edge-forge）
-  卸载全部：      ACTION=uninstall sh relay.sh   （或 edge-forge uninstall）
+  查看部署信息：  ACTION=info sh relay.sh   （或直接运行 edgeIP-forge）
+  卸载全部：      ACTION=uninstall sh relay.sh   （或 edgeIP-forge uninstall）
 
 参数说明：
   ACTION         install（默认）/ uninstall / info / version
@@ -85,32 +89,49 @@ detect_init() {
 }
 
 # 按模式设置路径变量：svc_name conf_toml conf_env unit_file init_file log_file
+# 以及旧版对应的 old_svc_name old_conf_toml old_conf_env old_unit_file old_init_file
 set_paths() {
-    svc_name="edge-forge-$1"
+    svc_name="edgeIP-forge-$1"
     conf_toml="$CONF_DIR/$1.toml"
     conf_env="$CONF_DIR/$1.env"
     unit_file="/etc/systemd/system/$svc_name.service"
     init_file="/etc/init.d/$svc_name"
     log_file="/var/log/$svc_name.log"
+    old_svc_name="edge-forge-$1"
+    old_conf_toml="$OLD_CONF_DIR/$1.toml"
+    old_conf_env="$OLD_CONF_DIR/$1.env"
+    old_unit_file="/etc/systemd/system/$old_svc_name.service"
+    old_init_file="/etc/init.d/$old_svc_name"
 }
 
-service_status() {  # $1=模式名
-    set_paths "$1"
-    if [ -f "$unit_file" ] && command -v systemctl >/dev/null 2>&1; then
-        systemctl is-active "$svc_name" 2>/dev/null || echo "未运行（systemd）"
-    elif [ -f "$init_file" ] && command -v rc-service >/dev/null 2>&1; then
-        if rc-service "$svc_name" status >/dev/null 2>&1; then
+status_of_svc() {  # $1=服务名 $2=unit 文件 $3=init 文件；无服务文件返回 1
+    if [ -f "$2" ] && command -v systemctl >/dev/null 2>&1; then
+        systemctl is-active "$1" 2>/dev/null || echo "未运行（systemd）"
+    elif [ -f "$3" ] && command -v rc-service >/dev/null 2>&1; then
+        if rc-service "$1" status >/dev/null 2>&1; then
             echo "运行中（OpenRC）"
         else
             echo "未运行（OpenRC）"
         fi
     else
-        echo "未安装"
+        return 1
     fi
+}
+
+service_status() {  # $1=模式名（新服务优先，没有再看旧版服务）
+    set_paths "$1"
+    status_of_svc "$svc_name" "$unit_file" "$init_file" \
+        || status_of_svc "$old_svc_name" "$old_unit_file" "$old_init_file" \
+        || echo "未安装"
 }
 
 show_one() {  # $1=模式名 $2=标题
     set_paths "$1"
+    if [ ! -f "$conf_env" ] && [ -f "$old_conf_env" ]; then
+        # 旧版安装：读旧目录配置
+        conf_env=$old_conf_env
+        conf_toml=$old_conf_toml
+    fi
     if [ ! -f "$conf_env" ]; then
         echo "$2：未安装"
         return 0
@@ -128,65 +149,83 @@ show_one() {  # $1=模式名 $2=标题
 }
 
 do_info() {
-    echo "edge-forge 部署信息（relay $EF_VERSION）"
+    echo "edgeIP-forge 部署信息（relay $EF_VERSION）"
     show_one relay "中转（relay）"
     show_one reverse "自建 CF 反代（reverse）"
-    echo "  卸载命令：edge-forge uninstall（删全部本项目文件/服务）"
+    echo "  卸载命令：edgeIP-forge uninstall（删全部本项目文件/服务）"
 }
 
-remove_service() {  # $1=模式名
-    set_paths "$1"
-    if [ -f "$unit_file" ]; then
+remove_one_service() {  # $1=服务名 $2=unit 文件 $3=init 文件
+    if [ -f "$2" ]; then
         command -v systemctl >/dev/null 2>&1 && \
-            systemctl disable --now "$svc_name" >/dev/null 2>&1 || true
-        rm -f "$unit_file"
+            systemctl disable --now "$1" >/dev/null 2>&1 || true
+        rm -f "$2"
         command -v systemctl >/dev/null 2>&1 && \
             systemctl daemon-reload >/dev/null 2>&1 || true
     fi
-    if [ -f "$init_file" ]; then
+    if [ -f "$3" ]; then
         command -v rc-service >/dev/null 2>&1 && \
-            rc-service "$svc_name" stop >/dev/null 2>&1 || true
+            rc-service "$1" stop >/dev/null 2>&1 || true
         command -v rc-update >/dev/null 2>&1 && \
-            rc-update del "$svc_name" default >/dev/null 2>&1 || true
-        rm -f "$init_file"
+            rc-update del "$1" default >/dev/null 2>&1 || true
+        rm -f "$3"
     fi
+}
+
+remove_service() {  # $1=模式名（新旧服务都清）
+    set_paths "$1"
+    remove_one_service "$svc_name" "$unit_file" "$init_file"
+    remove_one_service "$old_svc_name" "$old_unit_file" "$old_init_file"
 }
 
 do_uninstall() {
     require_root
     remove_service relay
     remove_service reverse
-    rm -rf "$CONF_DIR"
-    rm -f "$BIN" "$SHORTCODE"
-    echo "已卸载 edge-forge 全部部署（中转+反代服务、$CONF_DIR、$BIN、$SHORTCODE 已删除，其它文件未动）。"
+    rm -rf "$CONF_DIR" "$OLD_CONF_DIR"
+    rm -f "$BIN" "$SHORTCODE" "$OLD_BIN" "$OLD_SHORTCODE"
+    echo "已卸载 edgeIP-forge 全部部署（中转+反代服务、$CONF_DIR、$OLD_CONF_DIR、$BIN、$SHORTCODE 及旧版文件已删除，其它文件未动）。"
 }
 
 # 短码命令自包含：info 显示两种部署，uninstall 删全部
 write_shortcode() {
     cat > "$SHORTCODE" <<'SHORTCODE_EOF'
 #!/bin/sh
-# edge-forge 短码命令
-#   edge-forge            查看中转 / 反代部署信息
-#   edge-forge uninstall  卸载全部（只删本项目文件/服务）
+# edgeIP-forge 短码命令
+#   edgeIP-forge            查看中转 / 反代部署信息
+#   edgeIP-forge uninstall  卸载全部（只删本项目文件/服务）
 set -eu
-EF_VERSION=0.1.11
-BIN=/usr/local/bin/edge-forge-relay
-SHORTCODE=/usr/local/bin/edge-forge
-CONF_DIR=/etc/edge-forge
+EF_VERSION=0.1.0
+BIN=/usr/local/bin/edgeIP-forge-relay
+SHORTCODE=/usr/local/bin/edgeIP-forge
+CONF_DIR=/etc/edgeIP-forge
+# 旧版（改名前 edge-forge）路径：查看/卸载时一并检测
+OLD_BIN=/usr/local/bin/edge-forge-relay
+OLD_SHORTCODE=/usr/local/bin/edge-forge
+OLD_CONF_DIR=/etc/edge-forge
 
-status_of() {
-    svc="edge-forge-$1"
-    if [ -f "/etc/systemd/system/$svc.service" ] && command -v systemctl >/dev/null 2>&1; then
-        systemctl is-active "$svc" 2>/dev/null || echo "未运行（systemd）"
-    elif [ -f "/etc/init.d/$svc" ] && command -v rc-service >/dev/null 2>&1; then
-        if rc-service "$svc" status >/dev/null 2>&1; then echo "运行中（OpenRC）";
+status_of_svc() {
+    if [ -f "/etc/systemd/system/$1.service" ] && command -v systemctl >/dev/null 2>&1; then
+        systemctl is-active "$1" 2>/dev/null || echo "未运行（systemd）"
+    elif [ -f "/etc/init.d/$1" ] && command -v rc-service >/dev/null 2>&1; then
+        if rc-service "$1" status >/dev/null 2>&1; then echo "运行中（OpenRC）";
         else echo "未运行（OpenRC）"; fi
     else
-        echo "未安装"
+        return 1
     fi
+}
+status_of() {
+    status_of_svc "edgeIP-forge-$1" \
+        || status_of_svc "edge-forge-$1" \
+        || echo "未安装"
 }
 show_one() {
     env_file="$CONF_DIR/$1.env"
+    conf_dir=$CONF_DIR
+    if [ ! -f "$env_file" ] && [ -f "$OLD_CONF_DIR/$1.env" ]; then
+        env_file="$OLD_CONF_DIR/$1.env"
+        conf_dir=$OLD_CONF_DIR
+    fi
     if [ ! -f "$env_file" ]; then echo "$2：未安装"; return 0; fi
     EF_LISTEN= EF_TARGET= EF_TARGET_PORT= EF_PROTOCOL=
     # shellcheck disable=SC1090
@@ -196,47 +235,50 @@ show_one() {
     echo "  转发目标：${EF_TARGET:-?}:${EF_TARGET_PORT:-?}"
     echo "  转发协议：${EF_PROTOCOL:-?}"
     echo "  服务状态：$(status_of "$1")"
-    echo "  配置文件：$CONF_DIR/$1.toml"
+    echo "  配置文件：$conf_dir/$1.toml"
 }
-remove_service() {
-    svc="edge-forge-$1"
-    if [ -f "/etc/systemd/system/$svc.service" ]; then
+remove_one_service() {
+    if [ -f "/etc/systemd/system/$1.service" ]; then
         command -v systemctl >/dev/null 2>&1 && \
-            systemctl disable --now "$svc" >/dev/null 2>&1 || true
-        rm -f "/etc/systemd/system/$svc.service"
+            systemctl disable --now "$1" >/dev/null 2>&1 || true
+        rm -f "/etc/systemd/system/$1.service"
         command -v systemctl >/dev/null 2>&1 && \
             systemctl daemon-reload >/dev/null 2>&1 || true
     fi
-    if [ -f "/etc/init.d/$svc" ]; then
+    if [ -f "/etc/init.d/$1" ]; then
         command -v rc-service >/dev/null 2>&1 && \
-            rc-service "$svc" stop >/dev/null 2>&1 || true
+            rc-service "$1" stop >/dev/null 2>&1 || true
         command -v rc-update >/dev/null 2>&1 && \
-            rc-update del "$svc" default >/dev/null 2>&1 || true
-        rm -f "/etc/init.d/$svc"
+            rc-update del "$1" default >/dev/null 2>&1 || true
+        rm -f "/etc/init.d/$1"
     fi
+}
+remove_service() {
+    remove_one_service "edgeIP-forge-$1"
+    remove_one_service "edge-forge-$1"
 }
 
 case ${1:-info} in
     info)
-        echo "edge-forge 部署信息（relay $EF_VERSION）"
+        echo "edgeIP-forge 部署信息（relay $EF_VERSION）"
         show_one relay "中转（relay）"
         show_one reverse "自建 CF 反代（reverse）"
-        echo "  卸载命令：edge-forge uninstall（删全部本项目文件/服务）"
+        echo "  卸载命令：edgeIP-forge uninstall（删全部本项目文件/服务）"
         ;;
     version|--version)
-        echo "edge-forge relay $EF_VERSION"
+        echo "edgeIP-forge relay $EF_VERSION"
         ;;
     uninstall)
         [ "$(id -u)" = "0" ] || { echo "错误：卸载需要 root 权限。" >&2; exit 1; }
         remove_service relay
         remove_service reverse
-        rm -rf "$CONF_DIR"
-        rm -f "$BIN"
-        echo "已卸载 edge-forge 全部部署（中转+反代服务、$CONF_DIR、$BIN、$SHORTCODE 已删除，其它文件未动）。"
+        rm -rf "$CONF_DIR" "$OLD_CONF_DIR"
+        rm -f "$BIN" "$OLD_BIN" "$OLD_SHORTCODE"
+        echo "已卸载 edgeIP-forge 全部部署（中转+反代服务、$CONF_DIR、$OLD_CONF_DIR、$BIN、$SHORTCODE 及旧版文件已删除，其它文件未动）。"
         exec rm -f "$SHORTCODE"
         ;;
     *)
-        echo "用法：edge-forge（查看信息） / edge-forge uninstall（卸载全部） / edge-forge version" >&2
+        echo "用法：edgeIP-forge（查看信息） / edgeIP-forge uninstall（卸载全部） / edgeIP-forge version" >&2
         exit 1
         ;;
 esac
@@ -272,14 +314,20 @@ do_install() {
         both) no_tcp=false; use_udp=true ;;
         *) die "EF_PROTOCOL 不合法：$EF_PROTOCOL（只能是 tcp / udp / both）" ;;
     esac
-    # 与另一模式监听端口冲突时提前报错，避免装完起不来
+    # 与另一模式监听端口冲突时提前报错，避免装完起不来（新旧目录都看）
     other=relay; [ "$EF_MODE" = "relay" ] && other=reverse
-    if [ -f "$CONF_DIR/$other.env" ]; then
-        other_listen=$(sed -n 's/^EF_LISTEN=//p' "$CONF_DIR/$other.env" | head -n 1)
-        if [ "$other_listen" = "$EF_LISTEN" ]; then
-            die "监听端口 $EF_LISTEN 已被 $other 模式占用，换一个端口。"
+    for other_env in "$CONF_DIR/$other.env" "$OLD_CONF_DIR/$other.env"; do
+        if [ -f "$other_env" ]; then
+            other_listen=$(sed -n 's/^EF_LISTEN=//p' "$other_env" | head -n 1)
+            if [ "$other_listen" = "$EF_LISTEN" ]; then
+                die "监听端口 $EF_LISTEN 已被 $other 模式占用，换一个端口。"
+            fi
         fi
-    fi
+    done
+    # 旧版同模式服务先停掉删掉，避免新旧抢同一监听端口
+    set_paths "$EF_MODE"
+    remove_one_service "$old_svc_name" "$old_unit_file" "$old_init_file"
+    rm -f "$OLD_CONF_DIR/$EF_MODE.toml" "$OLD_CONF_DIR/$EF_MODE.env"
 
     remote_host=$EF_TARGET
     case $EF_TARGET in
@@ -330,7 +378,7 @@ do_install() {
     set_paths "$EF_MODE"
     mkdir -p "$CONF_DIR"
     cat > "$conf_toml" <<EOF
-# edge-forge $EF_MODE 配置（由 relay.sh 生成，勿手改；改参数请重跑安装）
+# edgeIP-forge $EF_MODE 配置（由 relay.sh 生成，勿手改；改参数请重跑安装）
 [log]
 level = "warn"
 
@@ -358,7 +406,7 @@ EOF
     if [ "$init_system" = "systemd" ]; then
         cat > "$unit_file" <<EOF
 [Unit]
-Description=edge-forge $EF_MODE (realm)
+Description=edgeIP-forge $EF_MODE (realm)
 After=network-online.target
 Wants=network-online.target
 
@@ -379,9 +427,9 @@ EOF
     else
         cat > "$init_file" <<EOF
 #!/sbin/openrc-run
-# edge-forge $EF_MODE (realm)
+# edgeIP-forge $EF_MODE (realm)
 name="$svc_name"
-description="edge-forge $EF_MODE (realm)"
+description="edgeIP-forge $EF_MODE (realm)"
 command="$BIN"
 command_args="-c $conf_toml"
 command_background="yes"
@@ -401,27 +449,28 @@ EOF
     fi
 
     write_shortcode
+    rm -f "$OLD_SHORTCODE"
     trap - EXIT INT TERM
     rm -rf "$tmpdir"
 
     echo ""
     if [ "$EF_MODE" = "reverse" ]; then
-        echo "安装成功：edge-forge 自建 CF 反代已启动（relay $EF_VERSION）"
+        echo "安装成功：edgeIP-forge 自建 CF 反代已启动（relay $EF_VERSION）"
         echo "  入口地址：本机公网 IP:$EF_LISTEN（监听端口 $EF_LISTEN，TCP）"
         echo "  目标 Cloudflare：$EF_TARGET:$EF_TARGET_PORT"
-        echo "  查看信息：edge-forge"
-        echo "  卸载命令：edge-forge uninstall"
+        echo "  查看信息：edgeIP-forge"
+        echo "  卸载命令：edgeIP-forge uninstall"
         echo ""
         echo "Surge 节点行改法（隧道节点 XHTTP / WS）："
         echo "  地址换成这台入口机的公网 IP，端口换成 $EF_LISTEN，"
         echo "  SNI / Host 保持你的隧道域名不变，其余参数全部不变。"
         echo "  链路：手机 -> 本机入口 -> Cloudflare -> 隧道 -> 落地 VPS。"
     else
-        echo "安装成功：edge-forge 中转已启动（relay $EF_VERSION）"
+        echo "安装成功：edgeIP-forge 中转已启动（relay $EF_VERSION）"
         echo "  入口地址：本机公网 IP:$EF_LISTEN（监听端口 $EF_LISTEN，模式：$EF_PROTOCOL）"
         echo "  转发目标：$EF_TARGET:$EF_TARGET_PORT"
-        echo "  查看信息：edge-forge"
-        echo "  卸载命令：edge-forge uninstall"
+        echo "  查看信息：edgeIP-forge"
+        echo "  卸载命令：edgeIP-forge uninstall"
         echo ""
         echo "Surge 使用提示："
         echo "  把现有节点的服务器地址改成这台入口机的 IP、端口改成 $EF_LISTEN，"
@@ -437,7 +486,7 @@ case $ACTION in
     install)   do_install ;;
     uninstall) do_uninstall ;;
     info)      do_info ;;
-    version)   echo "edge-forge relay $EF_VERSION" ;;
+    version)   echo "edgeIP-forge relay $EF_VERSION" ;;
     *)
         echo "错误：ACTION 不合法：$ACTION（只能是 install / uninstall / info / version）" >&2
         usage >&2

@@ -1,4 +1,4 @@
-# edge-forge
+# edgeIP-forge
 
 给 Cloudflare 隧道节点和自有 VPS 节点做「入口优化」的两个小工具：
 **CF 多地区优选** 和 **中转 / 自建反代**。生成器页面：https://edge.weibreeze.com
@@ -42,9 +42,9 @@
 - POSIX sh，支持 Debian / Ubuntu / Alpine、amd64 / arm64；参数经环境变量
   `EF_MODE / EF_LISTEN / EF_TARGET / EF_TARGET_PORT / EF_PROTOCOL` 传入；
 - 自动下载 realm（GitHub 官方仓库 zhboner/realm 的 release）、写配置
-  （`/etc/edge-forge/relay.*` 与 `reverse.*` 分开存）、装 systemd 或 OpenRC
+  （`/etc/edgeIP-forge/relay.*` 与 `reverse.*` 分开存）、装 systemd 或 OpenRC
   服务并开机自启；
-- 短码命令 `edge-forge` 显示两种部署信息，`edge-forge uninstall` 卸载全部
+- 短码命令 `edgeIP-forge` 显示两种部署信息，`edgeIP-forge uninstall` 卸载全部
   （只删本项目文件 / 服务）；
 - Surge 里只需把节点地址改成入口机 IP、端口改成监听端口，SNI / Host 保持
   隧道域名，其余参数不变。NAT 小鸡的监听端口必须用商家映射端口。
@@ -55,7 +55,7 @@
 ## 目录结构
 
 ```
-edge-forge/
+edgeIP-forge/
 ├── README.md            # 本文件
 ├── scripts/
 │   ├── cf-best.py       # 本地运行：扫描 CF 官方段、按地区排名、输出优选 IP 名单（另含 DMIT 机房测速模式）
@@ -137,14 +137,15 @@ EF_MODE=relay EF_LISTEN=20000 EF_TARGET=203.0.113.10 EF_TARGET_PORT=443 EF_PROTO
 - `EF_PROTOCOL`：中转用 `tcp` / `udp` / `both`（UDP 节点必须含 udp），反代固定 tcp。
 
 安装成功后脚本会打印入口地址、目标和 Surge 改法提示；
-之后随时运行 `edge-forge` 查看两种部署，`edge-forge uninstall` 卸载全部。
+之后随时运行 `edgeIP-forge` 查看两种部署，`edgeIP-forge uninstall` 卸载全部
+（改名前旧版 edge-forge 装的部署也能查看、卸载干净）。
 别忘了在商家面板 / 系统防火墙放行监听端口（`both` 时 TCP 和 UDP 都要放行）。
 
 ## 本地运行方式
 
 - 优选模块：在本地电脑的终端里运行（需要能直连外网测速，测之前关代理；Windows 用 PowerShell 粘贴 Windows 版命令，不要用 cmd）；
 - 中转 / 反代模块：脚本文件拷到入口机上用 `sh` 运行，需要 root；
-- 脚本在本地运行、参数不上传，配置只存在本机（部署配置在入口机的 `/etc/edge-forge/`）。
+- 脚本在本地运行、参数不上传，配置只存在本机（部署配置在入口机的 `/etc/edgeIP-forge/`）。
 
 ## 脚本下载镜像
 
@@ -169,9 +170,9 @@ CDN 镜像，内容一致）。部分网络会重置连接，这是网络问题�
 手动下载地址（cf-best.py，relay.sh 把文件名换掉即可）：
 
 - https://edge.weibreeze.com/cf-best.py（主地址）
-- https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/cf-best.py
-- https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py
-- https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/cf-best.py
+- https://cdn.jsdelivr.net/gh/XWF8188/edgeIP-forge@main/scripts/cf-best.py
+- https://raw.githubusercontent.com/XWF8188/edgeIP-forge/main/scripts/cf-best.py
+- https://cdn.statically.io/gh/XWF8188/edgeIP-forge/main/scripts/cf-best.py
 
 ## 说明
 

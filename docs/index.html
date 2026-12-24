@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>edge-forge — CF 多地区优选 + 中转 / 自建反代</title>
+<title>edgeIP-forge — CF 多地区优选 + 中转 / 自建反代</title>
 <meta name="description" content="填参数生成本地命令：在本地电脑上扫 Cloudflare 官方 IP 段，按日本/韩国/香港/台湾/新加坡/荷兰/德国/美国分组优选；另含任意 VPS 中转、自建 CF 反代与 DMIT 机房测速命令。">
 <script>
   (function(){try{var t=localStorage.getItem('cf-theme');if(t==='light'||t==='dark'||t==='auto')document.documentElement.dataset.theme=t;}catch(e){}})();
@@ -192,7 +192,7 @@
 <body>
 <header>
   <div class="topbar">
-    <a class="brand" href="#"><span class="brand-mark">✳</span>edge-forge<i>CF 优选 + 中转 / 反代</i></a>
+    <a class="brand" href="#"><span class="brand-mark">✳</span>edgeIP-forge<i>CF 优选 + 中转 / 反代</i></a>
     <div class="theme-switch" role="group" aria-label="显示模式">
       <button type="button" data-theme-choice="light" aria-pressed="false">日间</button>
       <button type="button" data-theme-choice="dark" aria-pressed="false">夜间</button>
@@ -643,9 +643,9 @@
         <p class="hint">在本地电脑粘贴运行（Windows 用 PowerShell，不要用 cmd），命令会 SSH 登录入口机部署。
           入口机上只从 edge.weibreeze.com 下载部署脚本，所以命令短；
           主地址不通时，把命令里的下载地址换成镜像再跑：
-          jsDelivr <code>https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/relay.sh</code>、
-          GitHub raw <code>https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/relay.sh</code>、
-          statically <code>https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/relay.sh</code>
+          jsDelivr <code>https://cdn.jsdelivr.net/gh/XWF8188/edgeIP-forge@main/scripts/relay.sh</code>、
+          GitHub raw <code>https://raw.githubusercontent.com/XWF8188/edgeIP-forge/main/scripts/relay.sh</code>、
+          statically <code>https://cdn.statically.io/gh/XWF8188/edgeIP-forge/main/scripts/relay.sh</code>
           （卸载命令同理）。</p>
       </div>
       <div class="card">
@@ -715,7 +715,7 @@
 </section>
 </main>
 <footer>
-  <p>edge-forge · edge.weibreeze.com · 通用网络工具，请仅在你拥有或获授权管理的服务器上使用，
+  <p>edgeIP-forge · edge.weibreeze.com · 通用网络工具，请仅在你拥有或获授权管理的服务器上使用，
     并遵守所在地区法律法规。</p>
 </footer>
 <script>
@@ -726,15 +726,15 @@
    作页面下方备选命令，主地址不通时手动换。镜像内容与主地址一致。 */
 var CF_PY_URLS = [
   "https://edge.weibreeze.com/cf-best.py",
-  "https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/cf-best.py",
-  "https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py",
-  "https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/cf-best.py"
+  "https://cdn.jsdelivr.net/gh/XWF8188/edgeIP-forge@main/scripts/cf-best.py",
+  "https://raw.githubusercontent.com/XWF8188/edgeIP-forge/main/scripts/cf-best.py",
+  "https://cdn.statically.io/gh/XWF8188/edgeIP-forge/main/scripts/cf-best.py"
 ];
 var CF_SH_URLS = [
   "https://edge.weibreeze.com/relay.sh",
-  "https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/relay.sh",
-  "https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/relay.sh",
-  "https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/relay.sh"
+  "https://cdn.jsdelivr.net/gh/XWF8188/edgeIP-forge@main/scripts/relay.sh",
+  "https://raw.githubusercontent.com/XWF8188/edgeIP-forge/main/scripts/relay.sh",
+  "https://cdn.statically.io/gh/XWF8188/edgeIP-forge/main/scripts/relay.sh"
 ];
 var CF_RAW_PY = CF_PY_URLS[2];
 var CF_RAW_SH = CF_SH_URLS[2];
