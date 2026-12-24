@@ -36,10 +36,11 @@ Cloudflare 就知道把流量转给你的隧道。不同 IP 从你家过去快�
 在哪操作：本地电脑的终端（Windows 用 **PowerShell，不要用 cmd**；macOS 用终端），
 进入项目目录，运行优选脚本 `scripts/cf-best.py`。
 
-Mac / Linux：
+Mac / Linux（下载 + 运行一条搞定；地区全开、六端口全测、保留 3 个、
+运营商默认电信都是脚本默认值，最短命令只填隧道域名）：
 
 ```sh
-python3 scripts/cf-best.py --domain tunnel.example.com --isp 电信
+curl -fsSL https://edge.weibreeze.com/cf-best.py -o cf-best.py && python3 cf-best.py --domain 'tunnel.example.com'
 ```
 
 Windows PowerShell（5.1 不支持 `&&` 分隔、`curl` 是 Invoke-WebRequest 别名、
@@ -47,34 +48,36 @@ Windows PowerShell（5.1 不支持 `&&` 分隔、`curl` 是 Invoke-WebRequest �
 生成器页面每个命令区都有分开的 Windows 版，直接复制那版最省事）：
 
 ```powershell
-curl.exe -fsSL --connect-timeout 10 https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py -o cf-best.py; if ($LASTEXITCODE -ne 0) { curl.exe -fsSL --connect-timeout 10 https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/cf-best.py -o cf-best.py }; if ($LASTEXITCODE -ne 0) { curl.exe -fsSL --connect-timeout 10 https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/cf-best.py -o cf-best.py }; if ($LASTEXITCODE -eq 0) { py cf-best.py --domain 'tunnel.example.com' --isp 'telecom' } else { Write-Host '脚本下载失败：三个镜像都连不上，检查网络后重试（旧版脚本未运行）' }
+curl.exe -fsSL --connect-timeout 10 https://edge.weibreeze.com/cf-best.py -o cf-best.py; if ($LASTEXITCODE -ne 0) { curl.exe -fsSL --connect-timeout 10 https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/cf-best.py -o cf-best.py }; if ($LASTEXITCODE -ne 0) { curl.exe -fsSL --connect-timeout 10 https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py -o cf-best.py }; if ($LASTEXITCODE -ne 0) { curl.exe -fsSL --connect-timeout 10 https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/cf-best.py -o cf-best.py }; if ($LASTEXITCODE -eq 0) { py cf-best.py --domain 'tunnel.example.com' } else { Write-Host '脚本下载失败：主地址和三个镜像都连不上，检查网络后重试（旧版脚本未运行）' }
 ```
 
 没装 Python 的先到 python.org 装，安装时勾上 Add python.exe to PATH。
 
-下载带镜像兜底：命令先试 GitHub raw，失败自动换 jsDelivr、statically
-两个镜像。raw 打不开（连接被重置、超时）是网络问题，不是脚本坏了，
-命令会自动换，不用手动处理；三个都失败会明确报错停下，
+下载带镜像兜底：命令先试主地址 edge.weibreeze.com，失败自动换 jsDelivr、
+GitHub raw、statically 三个镜像。打不开（连接被重置、超时）是网络问题，
+不是脚本坏了，命令会自动换，不用手动处理；四个都失败会明确报错停下，
 **不会误跑目录里残留的旧版脚本**。要是报 `unrecognized arguments`
 （比如旧版没有 `--ports`），多半是下载失败跑了旧版，
 用 `py cf-best.py --version`（Mac / Linux：`python3 cf-best.py --version`）
 查版本，报告头也带版本号。手动下载地址（relay.sh 把文件名换掉即可）：
 
-- https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py
+- https://edge.weibreeze.com/cf-best.py（主地址）
 - https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/cf-best.py
+- https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py
 - https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/cf-best.py
 
-参数大白话：`--domain` 填你的隧道域名（必填）；`--isp` 填当前线路运营商
-（电信 / 联通 / 移动 / 其它，选当前线路那家，写进报告）。
-一台机器一条线路只能测当前运营商。地区默认全开、日本置顶，
-只想看某几个地区加 `--regions jp,kr,hk` 这样的参数。
+参数大白话：`--domain` 填你的隧道域名（必填）；其余都有默认值、不用填——
+运营商标签默认电信（不是电信加 `--isp 联通` / `--isp 移动` / `--isp 其它`，
+写进报告；一台机器一条线路只能测当前运营商）、地区八个全开日本置顶
+（只想看某几个地区加 `--regions jp,kr,hk`）、每地区保留 3 个 IP。
 
 端口也能一起测：Cloudflare 支持的 HTTPS 端口有
 **443 / 2053 / 2083 / 2087 / 2096 / 8443** 六个，同一个 IP 用不同端口，
 在运营商处的封锁 / 限速可能不一样——443 被限速时，换 8443 可能就快了。
-默认只测 443；想多测几个加 `--ports 443,8443`，六个全测加 `--ports all`
-（每个 IP×端口组合分别测，全测耗时约 6 倍）。生成器页面模块一有端口多选，
-勾好自动带进命令；手机脚本版（`--phone`）选多端口时会自动下调抽样 IP 数、
+默认六个端口全测（每个 IP×端口组合分别测，电脑版抽样 600×6=3600 个组合）；
+想测快点加 `--ports 443` 只测 443，或 `--ports 443,8443` 只测这两个。
+生成器页面模块一有端口多选，改了勾选才带进命令、默认值自动省略；
+手机脚本版（`--phone`）多端口时会自动下调抽样 IP 数、
 保持组合总数不变，防发热，报告里会注明。
 
 脚本会做三件事：从 Cloudflare 官方 IP 段里抽 IP 测延迟；查每个 IP 实际落到
@@ -151,14 +154,14 @@ LAX / SJC = 美国西海岸）；
 
 1. App Store 装 a-Shell mini；
 2. 关掉 Surge 等代理，打开 a-Shell mini；
-3. 在生成器页面模块一填好隧道域名、运营商、地区，复制「手机脚本版」
+3. 在生成器页面（https://edge.weibreeze.com）模块一填好隧道域名，复制「手机脚本版」
    两行命令，整段一起粘贴到 a-Shell mini（第一行下载、第二行运行，
    a-Shell 会逐行执行；不要拼成一行，也不要用 `&&` 连接，a-Shell mini
    不解析 `&&`。命令带 `--phone`，自动降并发、减抽样，防发热和被
-   运营商限速，报告也更紧凑；下载脚本只有一条 curl、只用 jsDelivr
-   镜像，不串联多个 curl，不会触发 a-Shell 的
-   「Only one curl command at a time」限制；jsDelivr 下载失败时，
-   改复制页面下方的备选一（raw）或备选二（statically）两行命令，
+   运营商限速，报告也更紧凑；下载脚本只有一条 curl、只用
+   edge.weibreeze.com 一个地址，不串联多个 curl，不会触发 a-Shell 的
+   「Only one curl command at a time」限制；主地址下载失败时，
+   改复制页面下方的备选一（jsDelivr）、备选二（raw）或备选三（statically）两行命令，
    每段整段粘贴，不要拼在一起；若第一行下载失败，先不要运行第二行，
    换备选重试，避免误跑旧脚本）；
 4. 等它跑完：报告直接显示在终端里，按地区分组、日本置顶，
@@ -169,9 +172,9 @@ LAX / SJC = 美国西海岸）；
 插着电、连 WiFi 测更好；晚高峰（晚上 8–11 点）测最准；
 电信、联通、移动分开测（比如家里电信 WiFi 测一份、关 WiFi 用联通 /
 移动流量各测一份，标签别标错，别混用）。
-a-Shell 版每段命令都是两行、只有一个 curl（默认 jsDelivr，备选 raw /
-statically 手动换），整段两行一起复制粘贴、不要拼成一行；
-Mac / Linux 版用 python3 内置 urllib 顺序试三镜像自动兜底。
+a-Shell 版每段命令都是两行、只有一个 curl（默认 edge.weibreeze.com，
+备选 jsDelivr / raw / statically 手动换），整段两行一起复制粘贴、不要拼成一行；
+Mac / Linux 版用 python3 内置 urllib 顺序试主地址加三镜像自动兜底。
 
 成功长什么样：终端出现按地区分组的排名表和一句用法提示，
 最后一行写报告存到了哪个文件。挑 IP 换节点行地址的方法和电脑版第 3 步一样。
@@ -249,7 +252,7 @@ Mac / Linux 版用 python3 内置 urllib 顺序试三镜像自动兜底。
 在哪操作：入口机的终端里。
 
 用生成器网页的部署命令最省事（自动 SSH 登录入口机、下载脚本带
-三镜像兜底：raw 失败自动换 jsDelivr / statically，入口机网络差也不怕）。
+镜像兜底：edge.weibreeze.com 失败自动换 jsDelivr / raw / statically，入口机网络差也不怕）。
 也可以把项目里的 `scripts/relay.sh` 传到入口机上
 （scp、面板文件管理、或直接把内容粘贴存成文件都可以），然后按模式运行。
 查部署脚本版本：入口机上 `edge-forge version`。

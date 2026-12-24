@@ -158,11 +158,15 @@ class TestPhoneMode(unittest.TestCase):
                          (600, 120, 100, 5_000_000, 10))
 
     def test_phone_defaults_lower(self):
-        a = cf.parse_args(["--domain", "t.example.com", "--phone"])
+        # 手机基础默认值抽样 240；默认六端口全测时再自动下调到 40 防发热
+        a = cf.parse_args(["--domain", "t.example.com", "--phone",
+                           "--ports", "443"])
         self.assertTrue(a.phone)
         self.assertEqual((a.sample, a.trace_limit, a.workers,
                           a.speed_bytes, a.ping_count),
                          (240, 60, 24, 2_000_000, 6))
+        a = cf.parse_args(["--domain", "t.example.com", "--phone"])
+        self.assertEqual(a.sample, 40)
         for key in cf.PHONE_DEFAULTS:
             self.assertLess(cf.PHONE_DEFAULTS[key], cf.DEFAULTS[key])
 
@@ -189,7 +193,7 @@ class TestPhoneMode(unittest.TestCase):
 class TestPorts(unittest.TestCase):
     def test_parse_default_and_all(self):
         self.assertEqual(cf.parse_ports("443"), [443])
-        self.assertEqual(cf.parse_ports(None), [443])
+        self.assertEqual(cf.parse_ports(None), cf.CF_HTTPS_PORTS)
         self.assertEqual(cf.parse_ports("all"), cf.CF_HTTPS_PORTS)
         self.assertEqual(cf.CF_HTTPS_PORTS,
                          [443, 2053, 2083, 2087, 2096, 8443])
@@ -212,8 +216,24 @@ class TestPorts(unittest.TestCase):
             [("1.1.1.1", 443), ("1.1.1.1", 8443),
              ("2.2.2.2", 443), ("2.2.2.2", 8443)])
 
-    def test_args_ports(self):
+    def test_args_defaults_short_command(self):
+        # 最短命令只填 --domain：电信 / 八地区全开 / keep 3 / 六端口全测
         a = cf.parse_args(["--domain", "t.example.com"])
+        self.assertEqual(a.isp, "电信")
+        self.assertEqual(a.regions, ["jp", "kr", "hk", "tw", "sg", "nl", "de", "us"])
+        self.assertEqual(a.keep, 3)
+        self.assertEqual(a.ports, cf.CF_HTTPS_PORTS)
+        self.assertEqual(a.sample, 600)
+        # 显式传参覆盖默认值
+        a = cf.parse_args(["--domain", "t.example.com", "--isp", "unicom",
+                           "--regions", "jp,hk", "--keep", "5", "--ports", "443"])
+        self.assertEqual(a.isp, "联通")
+        self.assertEqual(a.regions, ["jp", "hk"])
+        self.assertEqual(a.keep, 5)
+        self.assertEqual(a.ports, [443])
+
+    def test_args_ports(self):
+        a = cf.parse_args(["--domain", "t.example.com", "--ports", "443"])
         self.assertEqual(a.ports, [443])
         a = cf.parse_args(["--domain", "t.example.com", "--ports", "all"])
         self.assertEqual(a.ports, cf.CF_HTTPS_PORTS)
@@ -233,9 +253,15 @@ class TestPorts(unittest.TestCase):
         self.assertEqual(a.sample, 300)
         self.assertIsNone(a.sample_adjusted_from)
         # 手机只测 443 不下调
-        a = cf.parse_args(["--domain", "t.example.com", "--phone"])
+        a = cf.parse_args(["--domain", "t.example.com", "--phone",
+                           "--ports", "443"])
         self.assertEqual(a.sample, 240)
         self.assertIsNone(a.sample_adjusted_from)
+        # 手机默认六端口全测：自动下调抽样防发热
+        a = cf.parse_args(["--domain", "t.example.com", "--phone"])
+        self.assertEqual(a.ports, cf.CF_HTTPS_PORTS)
+        self.assertEqual(a.sample, 40)
+        self.assertEqual(a.sample_adjusted_from, 240)
 
     def test_report_ranking_with_ports(self):
         rows = [
@@ -481,6 +507,23 @@ class TestJsonAndMerge(unittest.TestCase):
                 json.dump({"hello": "world"}, f)
             with self.assertRaises(ValueError):
                 cf.load_merge_reports([path])
+
+
+
+class TestDocsCopiesInSync(unittest.TestCase):
+    """docs/ 是 Pages 站点根，edge.weibreeze.com/cf-best.py 与 /relay.sh
+    直接供 docs/ 下副本原文；副本必须与 scripts/ 原件逐字节一致，防漂移。"""
+
+    def test_copies_match_scripts(self):
+        root = os.path.join(os.path.dirname(__file__), "..")
+        for name in ("cf-best.py", "relay.sh"):
+            with open(os.path.join(root, "scripts", name), "rb") as f:
+                original = f.read()
+            with open(os.path.join(root, "docs", name), "rb") as f:
+                copy = f.read()
+            self.assertEqual(copy, original,
+                             "docs/%s 与 scripts/%s 不一致，改脚本后记得同步副本"
+                             % (name, name))
 
 
 if __name__ == "__main__":

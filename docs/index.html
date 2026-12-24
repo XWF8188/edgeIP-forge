@@ -264,22 +264,25 @@
           <legend>测速端口（可多选）</legend>
           <div class="regions">
             <label class="region"><input type="checkbox" name="cf-port" value="443" checked>
-              443 <code>默认</code></label>
-            <label class="region"><input type="checkbox" name="cf-port" value="2053">
+              443</label>
+            <label class="region"><input type="checkbox" name="cf-port" value="2053" checked>
               2053</label>
-            <label class="region"><input type="checkbox" name="cf-port" value="2083">
+            <label class="region"><input type="checkbox" name="cf-port" value="2083" checked>
               2083</label>
-            <label class="region"><input type="checkbox" name="cf-port" value="2087">
+            <label class="region"><input type="checkbox" name="cf-port" value="2087" checked>
               2087</label>
-            <label class="region"><input type="checkbox" name="cf-port" value="2096">
+            <label class="region"><input type="checkbox" name="cf-port" value="2096" checked>
               2096</label>
-            <label class="region"><input type="checkbox" name="cf-port" value="8443">
+            <label class="region"><input type="checkbox" name="cf-port" value="8443" checked>
               8443</label>
           </div>
           <p class="hint">这六个是 Cloudflare 支持的 HTTPS 端口。同一 IP 不同端口，
             在运营商处的封锁 / 限速可能不同，443 被限速时换个端口可能就快了。
-            每个 IP×端口组合分别测，<strong>六个全勾耗时约 6 倍</strong>；
-            报告排名带 IP:端口，节点行端口填测出的那个，SNI 不变。</p>
+            <strong>默认六个全勾全测</strong>（电脑版抽样 600×6=3600 个组合；
+            手机脚本版自动下调抽样防发热）。想测快点就取消勾选只留 443；
+            报告排名带 IP:端口，节点行端口填测出的那个，SNI 不变。
+            地区全开、运营商电信、保留 3 个、端口全测都是脚本默认值，
+            命令里自动省略，只剩域名一项。</p>
         </fieldset>
         <div class="row">
           <div class="field"><label for="cf-keep">每地区保留 IP 个数</label>
@@ -308,9 +311,9 @@
           <strong>不要用 cmd</strong>；Mac / Linux 用终端粘贴对应版。
           Windows 版用 <code>curl.exe</code> 下载、<code>py</code> 启动 Python；
           没装 Python 的先到 python.org 装，安装时勾上 Add python.exe to PATH。</p>
-        <div class="notice"><strong>下载说明：</strong>命令先从 GitHub raw 下载脚本，
-          失败自动换 jsDelivr、statically 两个镜像（raw 在部分网络会被重置，
-          这是网络问题不是脚本坏了）。三个都失败会明确报错停下，
+        <div class="notice"><strong>下载说明：</strong>命令先从 edge.weibreeze.com 下载脚本，
+          失败自动换 jsDelivr、GitHub raw、statically 三个镜像（部分网络会重置连接，
+          这是网络问题不是脚本坏了）。四个都失败会明确报错停下，
           不会误跑目录里残留的旧版脚本。下载后想确认版本：
           Windows <code>py cf-best.py --version</code>、
           Mac / Linux <code>python3 cf-best.py --version</code>。</div>
@@ -388,31 +391,37 @@
       <ol class="mini-steps">
         <li>App Store 装 <strong>a-Shell mini</strong>（免费的终端 App，mini 版体积小）。</li>
         <li><strong>关掉 Surge 等代理</strong>，打开 a-Shell mini。</li>
-        <li>复制下面这段两行命令，整段一起粘贴到 a-Shell mini（域名、运营商、地区跟上面表单走；
-          第一行只有一条 curl、只用 jsDelivr 镜像下载，第二行运行测速，
+        <li>复制下面这段两行命令，整段一起粘贴到 a-Shell mini（参数跟上面表单走，
+          默认值自动省略、通常只剩域名；第一行只有一条 curl、从 edge.weibreeze.com 下载，第二行运行测速，
           a-Shell 会逐行执行。不要拼成一行，也不要用 <code>&amp;&amp;</code> 连接，
           a-Shell mini 不解析 <code>&amp;&amp;</code>）。</li>
         <li>等它跑完，报告直接显示在终端里，也会存成
           <code>cf-best-report-时间.md</code> 文件。</li>
       </ol>
-      <p class="cmd-label">a-Shell mini（jsDelivr 镜像）</p>
+      <p class="cmd-label">a-Shell mini（edge.weibreeze.com）</p>
       <pre><code id="phone-cmd"></code></pre>
       <div class="actions">
         <button class="btn" id="copy-phone-cmd" type="button">复制手机版命令</button>
         <span class="muted" id="copied-phone-cmd" hidden>已复制，整段两行一起粘贴到 a-Shell mini。</span>
       </div>
-      <p class="hint">jsDelivr 下载失败时，改复制下面任意一段备选命令（每段都是两行、
+      <p class="hint">edge.weibreeze.com 下载失败时，改复制下面任意一段备选命令（每段都是两行、
         只有一个 curl，整段两行一起粘贴即可，不要拼成一行，也不要和上面的命令拼在一起）：</p>
-      <p class="cmd-label">备选一 · a-Shell mini（GitHub raw 镜像）</p>
+      <p class="cmd-label">备选一 · a-Shell mini（jsDelivr 镜像）</p>
+      <pre><code id="phone-cmd-jsdelivr"></code></pre>
+      <div class="actions">
+        <button class="btn" id="copy-phone-cmd-jsdelivr" type="button">复制备选一（jsDelivr）</button>
+        <span class="muted" id="copied-phone-cmd-jsdelivr" hidden>已复制，整段两行一起粘贴到 a-Shell mini。</span>
+      </div>
+      <p class="cmd-label">备选二 · a-Shell mini（GitHub raw 镜像）</p>
       <pre><code id="phone-cmd-raw"></code></pre>
       <div class="actions">
-        <button class="btn" id="copy-phone-cmd-raw" type="button">复制备选一（raw）</button>
+        <button class="btn" id="copy-phone-cmd-raw" type="button">复制备选二（raw）</button>
         <span class="muted" id="copied-phone-cmd-raw" hidden>已复制，整段两行一起粘贴到 a-Shell mini。</span>
       </div>
-      <p class="cmd-label">备选二 · a-Shell mini（statically 镜像）</p>
+      <p class="cmd-label">备选三 · a-Shell mini（statically 镜像）</p>
       <pre><code id="phone-cmd-statically"></code></pre>
       <div class="actions">
-        <button class="btn" id="copy-phone-cmd-statically" type="button">复制备选二（statically）</button>
+        <button class="btn" id="copy-phone-cmd-statically" type="button">复制备选三（statically）</button>
         <span class="muted" id="copied-phone-cmd-statically" hidden>已复制，整段两行一起粘贴到 a-Shell mini。</span>
       </div>
       <p class="cmd-label">Windows PowerShell（在电脑上跑手机模式时用）</p>
@@ -421,12 +430,12 @@
         <button class="btn" id="copy-phone-cmd-win" type="button">复制 Windows 版</button>
         <span class="muted" id="copied-phone-cmd-win" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
       </div>
-      <p class="hint">a-Shell 版每段命令都是两行：第一行只有一个 curl 下载（默认 jsDelivr，
-        不通再手动换备选一 raw 或备选二 statically），第二行运行测速。
+      <p class="hint">a-Shell 版每段命令都是两行：第一行只有一个 curl 下载（默认 edge.weibreeze.com，
+        不通再手动换备选一 jsDelivr、备选二 raw 或备选三 statically），第二行运行测速。
         整段两行一起复制粘贴，a-Shell 会逐行执行；不要拼成一行，
         也不要用 <code>&amp;&amp;</code> 连接（a-Shell mini 不解析它，会把整行当成 curl 参数）。
         若第一行下载失败，先不要运行第二行，换一段备选命令重试，避免误跑旧脚本。
-        Mac / Linux 版（模块一等）仍用 python3 内置 urllib 顺序试三镜像；
+        Mac / Linux 版（模块一等）仍用 python3 内置 urllib 顺序试主地址加三镜像；
         Windows 版仍用 curl.exe 串联兜底。
         测速耗流量、手机会发热，插着电、连 WiFi 测更好；晚高峰测最准。
         手机脚本版测的是手机当前线路，运营商标签选当前线路那家。</p>
@@ -465,8 +474,8 @@
       <button class="btn" id="copy-dmit-speed" type="button">复制 Mac / Linux 版</button>
       <span class="muted" id="copied-dmit-speed" hidden>已复制，去本地电脑的终端粘贴回车。</span>
     </div>
-    <p class="hint">下载同样带三镜像兜底（raw 失败自动换 jsDelivr / statically），
-      三个都失败会报错停下、不会误跑旧版脚本。</p>
+    <p class="hint">下载先走 edge.weibreeze.com，失败自动换 jsDelivr / raw / statically 三个镜像，
+      四个都失败会报错停下、不会误跑旧版脚本。</p>
   </div>
 
   <div class="layout">
@@ -548,7 +557,7 @@
           <span class="muted" id="copied-relay" hidden>已复制，去本地电脑的终端粘贴回车，按提示输 SSH 密码。</span>
         </div>
         <p class="hint">在本地电脑粘贴运行（Windows 用 PowerShell，不要用 cmd），命令会 SSH 登录入口机部署。
-          入口机上下载部署脚本同样带三镜像兜底（raw 失败自动换 jsDelivr / statically）。</p>
+          入口机上下载部署脚本先走 edge.weibreeze.com，失败自动换 jsDelivr / raw / statically 三个镜像。</p>
       </div>
       <div class="card">
         <h3>卸载（中转 + 反代全部）</h3>
@@ -617,26 +626,29 @@
 </section>
 </main>
 <footer>
-  <p>edge-forge v0.1（本地版）· 通用网络工具，请仅在你拥有或获授权管理的服务器上使用，
+  <p>edge-forge · edge.weibreeze.com · 通用网络工具，请仅在你拥有或获授权管理的服务器上使用，
     并遵守所在地区法律法规。</p>
 </footer>
 <script>
 "use strict";
 /* === generator-logic-start（纯函数，可被 node 抽取/require 测试，无 DOM 依赖）=== */
-/* 脚本下载三镜像：raw 在部分网络会被重置/墙，命令按顺序自动兜底。
-   jsDelivr / statically 都是 GitHub 仓库文件的 CDN 镜像，内容与 raw 一致。 */
+/* 脚本下载：主地址 edge.weibreeze.com（docs/ 下放脚本副本，Pages 直接供原文），
+   失败依次换 jsDelivr / GitHub raw / statically 三个镜像自动兜底
+   （部分网络会重置连接）。镜像都是 GitHub 仓库文件的 CDN，内容一致。 */
 var CF_PY_URLS = [
-  "https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py",
+  "https://edge.weibreeze.com/cf-best.py",
   "https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/cf-best.py",
+  "https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py",
   "https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/cf-best.py"
 ];
 var CF_SH_URLS = [
-  "https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/relay.sh",
+  "https://edge.weibreeze.com/relay.sh",
   "https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/relay.sh",
+  "https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/relay.sh",
   "https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/relay.sh"
 ];
-var CF_RAW_PY = CF_PY_URLS[0];
-var CF_RAW_SH = CF_SH_URLS[0];
+var CF_RAW_PY = CF_PY_URLS[2];
+var CF_RAW_SH = CF_SH_URLS[2];
 var CF_REGIONS = ["jp", "kr", "hk", "tw", "sg", "nl", "de", "us"];
 /* Cloudflare 支持的六个 HTTPS 端口；不同端口在运营商处封锁/限速可能不同 */
 var CF_PORTS = [443, 2053, 2083, 2087, 2096, 8443];
@@ -675,7 +687,7 @@ function cfKeep(v) {
 }
 function cfIsp(v) {
   v = cfTrim(v);
-  return CF_ISPS.indexOf(v) >= 0 ? v : "other";
+  return CF_ISPS.indexOf(v) >= 0 ? v : "telecom";
 }
 function cfRegionList(regions) {
   if (!regions) return [];
@@ -706,14 +718,30 @@ function cfPortList(ports) {
   });
   return out;
 }
-/* --ports 参数：只测 443（默认）或没选时省略，其余生成 --ports '443,8443' */
+/* --ports 参数：六个全测是脚本默认，省略；只测部分端口才生成 --ports '443,8443' */
 function cfPortsArg(opts, win) {
   var ports = cfPortList(opts && opts.ports);
-  if (!ports.length || (ports.length === 1 && ports[0] === 443)) return "";
+  if (!ports.length || ports.length === CF_PORTS.length) return "";
   return " --ports " + cfQuoteFor(win, ports.join(","));
 }
+/* 与脚本默认值相同的参数一律省略，让命令最短：
+   运营商电信、地区八个全开、每地区保留 3 个、六端口全测都是默认；
+   用户改了哪项，命令才带哪项。 */
+function cfDefaultArgs(opts, win) {
+  var out = "";
+  if (cfIsp(opts && opts.isp) !== "telecom") {
+    out += " --isp " + cfQuoteFor(win, cfIsp(opts.isp));
+  }
+  var regions = cfRegionList(opts && opts.regions);
+  if (regions.length && regions.length !== CF_REGIONS.length) {
+    out += " --regions " + cfQuoteFor(win, regions.join(","));
+  }
+  if (cfKeep(opts && opts.keep) !== 3) out += " --keep " + cfKeep(opts.keep);
+  out += cfPortsArg(opts, win);
+  return out;
+}
 
-/* Mac / Linux 下载 cf-best.py：只用 python3 内置 urllib 顺序试三镜像，
+/* Mac / Linux 下载 cf-best.py：只用 python3 内置 urllib 顺序试主地址加三镜像，
    不依赖系统有没有 curl。下载先写 .new、校验像脚本再原子替换，
    三个镜像都失败时以非零状态退出，后面的 && 不执行，绝不误跑旧脚本。
    外层 shell 单引号包住 -c 参数；Python 代码经 exec 的双引号字符串传，
@@ -728,7 +756,7 @@ function cfPythonDownloadCommand() {
     }).join(",") + "]",
     "for u in urls:",
     " try:",
-    '  req=urllib.request.Request(u,headers={"User-Agent":"edge-forge-downloader/0.1.6"})',
+    '  req=urllib.request.Request(u,headers={"User-Agent":"edge-forge-downloader/0.1.7"})',
     "  d=urllib.request.urlopen(req,timeout=10).read()",
     '  if b"__version__" not in d: raise ValueError("unexpected content")',
     '  f=open("cf-best.py.new","wb"); f.write(d); f.close()',
@@ -746,9 +774,9 @@ function cfPythonDownloadCommand() {
   return "python3 -c 'exec(\"" + code + "\")'";
 }
 
-/* 下载 cf-best.py 并运行 runCmd，三镜像依次兜底（raw 被重置时自动换）。
+/* 下载 cf-best.py 并运行 runCmd，主地址 edge.weibreeze.com 失败依次换三镜像。
    Windows（PowerShell 5.1）：curl.exe + $LASTEXITCODE 判断串联；
-   三个都失败就报错停下，绝不误跑目录里残留的旧版脚本。
+   四个都失败就报错停下，绝不误跑目录里残留的旧版脚本。
    Mac / Linux：python3 urllib 下载（见上），成功才 && 运行。 */
 function cfDownloadAndRun(win, runCmd) {
   if (win) {
@@ -758,12 +786,12 @@ function cfDownloadAndRun(win, runCmd) {
     });
     return tries.join("; ")
       + "; if ($LASTEXITCODE -eq 0) { " + runCmd + " }"
-      + " else { Write-Host '脚本下载失败：三个镜像都连不上，检查网络后重试（旧版脚本未运行）' }";
+      + " else { Write-Host '脚本下载失败：主地址和三个镜像都连不上，检查网络后重试（旧版脚本未运行）' }";
   }
   return cfPythonDownloadCommand() + " && " + runCmd;
 }
 
-/* 中转部署远程命令：服务器上下载 relay.sh 同样三镜像兜底。
+/* 中转部署远程命令：服务器上下载 relay.sh 同样主地址加三镜像兜底。
    先下到临时文件、成功才执行（直接管道时下载失败会喂给 sh 空输入、
    静默假成功）；退出码透传，临时文件用完删除。 */
 function cfRelayRemote(env) {
@@ -783,11 +811,7 @@ function buildCfCommand(opts) {
   /* Windows PowerShell 5.1：没有 && 分隔符（用 ;），curl 是 Invoke-WebRequest
      别名（必须写 curl.exe），python3 往往不存在（用 py 启动器） */
   var run = (win ? "py" : "python3") + " cf-best.py --domain " + cfQuoteFor(win, domain)
-    + " --isp " + cfQuoteFor(win, cfIsp(opts.isp));
-  var regions = cfRegionList(opts.regions);
-  if (regions.length) run += " --regions " + cfQuoteFor(win, regions.join(","));
-  run += " --keep " + cfKeep(opts.keep);
-  run += cfPortsArg(opts, win);
+    + cfDefaultArgs(opts, win);
   return cfDownloadAndRun(win, run);
 }
 
@@ -795,8 +819,9 @@ function buildCfCommand(opts) {
 function buildDmitSpeedCommand(opts) {
   opts = opts || {};
   var win = cfIsWindows(opts);
-  return cfDownloadAndRun(win, (win ? "py" : "python3")
-    + " cf-best.py --dmit --isp " + cfQuoteFor(win, cfIsp(opts.isp)));
+  var isp = cfIsp(opts.isp);
+  return cfDownloadAndRun(win, (win ? "py" : "python3") + " cf-best.py --dmit"
+    + (isp === "telecom" ? "" : " --isp " + cfQuoteFor(win, isp)));
 }
 
 /* ssh 目标：安全字符（IP / 主机名）直接写，其余单引号包裹，防注入 */
@@ -929,37 +954,34 @@ function cfFormatPhoneList(ranked) {
   }).join("\n");
 }
 
-/* a-Shell 手机版下载镜像：默认 jsDelivr（实测单条 curl 能下），
-   备选 raw / statically 由页面各给一段两行命令手动换。
+/* a-Shell 手机版下载地址：默认 edge.weibreeze.com（单条 curl），
+   备选 jsDelivr / raw / statically 由页面各给一段两行命令手动换。
    a-Shell mini 串联多个 curl 会弹 Only one curl command at a time，
    python urllib 三镜像又实测全超时；且它不解析 &&，整行会被当成
    一个 curl 命令。所以每段只放一个 curl、只用一个镜像，并用换行
    分开下载与运行，整段粘贴后由 a-Shell 逐行执行。 */
 var CF_PHONE_MIRRORS = {
+  edge: CF_PY_URLS[0],
   jsdelivr: CF_PY_URLS[1],
-  raw: CF_PY_URLS[0],
-  statically: CF_PY_URLS[2]
+  raw: CF_PY_URLS[2],
+  statically: CF_PY_URLS[3]
 };
 
 /* 手机脚本版命令：与模块一同参数，加 --phone。域名为空返回 ""。
-   platform "ashell"：两行格式，第一行单条 curl（opts.mirror 选镜像，
-   默认 jsdelivr）下载，第二行 python3 运行，整段一起粘贴、逐行执行，
+   platform "ashell"：两行格式，第一行单条 curl（opts.mirror 选地址，
+   默认 edge）下载，第二行 python3 运行，整段一起粘贴、逐行执行，
    不用 &&（a-Shell mini 不解析）；"windows"：curl.exe 串联兜底；
-   其余（Mac/Linux）：python3 urllib 三镜像下载。 */
+   其余（Mac/Linux）：python3 urllib 主地址加三镜像下载。 */
 function buildPhoneCommand(opts) {
   opts = opts || {};
   var domain = cfTrim(opts.domain);
   if (!domain) return "";
   var win = cfIsWindows(opts);
   var run = (win ? "py" : "python3") + " cf-best.py --phone --domain "
-    + cfQuoteFor(win, domain) + " --isp " + cfQuoteFor(win, cfIsp(opts.isp));
-  var regions = cfRegionList(opts.regions);
-  if (regions.length) run += " --regions " + cfQuoteFor(win, regions.join(","));
-  run += " --keep " + cfKeep(opts.keep);
-  run += cfPortsArg(opts, win);
+    + cfQuoteFor(win, domain) + cfDefaultArgs(opts, win);
   if (cfTrim(opts.platform).toLowerCase() === "ashell") {
     var url = CF_PHONE_MIRRORS[cfTrim(opts.mirror).toLowerCase()]
-      || CF_PHONE_MIRRORS.jsdelivr;
+      || CF_PHONE_MIRRORS.edge;
     return "curl -fsSL --connect-timeout 10 " + url + " -o cf-best.py\n" + run;
   }
   return cfDownloadAndRun(win, run);
@@ -1041,9 +1063,11 @@ if (typeof document !== "undefined") {
         regions: regions, keep: val("cf-keep"), ports: ports
       };
       var phoneReady = regions.length && ports.length;
-      /* a-Shell 版：两行命令，单 curl 下载 + python3 运行，默认 jsDelivr，备选 raw / statically 各一段 */
+      /* a-Shell 版：两行命令，单 curl 下载 + python3 运行，默认 edge.weibreeze.com，备选 jsDelivr / raw / statically 各一段 */
       phoneOpts.platform = "ashell";
       var phoneCmd = phoneReady ? CFForge.buildPhoneCommand(phoneOpts) : "";
+      phoneOpts.mirror = "jsdelivr";
+      var phoneCmdJsdelivr = phoneReady ? CFForge.buildPhoneCommand(phoneOpts) : "";
       phoneOpts.mirror = "raw";
       var phoneCmdRaw = phoneReady ? CFForge.buildPhoneCommand(phoneOpts) : "";
       phoneOpts.mirror = "statically";
@@ -1053,14 +1077,17 @@ if (typeof document !== "undefined") {
       var phoneCmdWin = phoneReady ? CFForge.buildPhoneCommand(phoneOpts) : "";
       var phonePlaceholder = "先填隧道域名并至少勾选一个地区和一个端口，填好这里自动生成手机版命令。";
       $("phone-cmd").textContent = phoneCmd || phonePlaceholder;
+      $("phone-cmd-jsdelivr").textContent = phoneCmdJsdelivr || phonePlaceholder;
       $("phone-cmd-raw").textContent = phoneCmdRaw || phonePlaceholder;
       $("phone-cmd-statically").textContent = phoneCmdStatically || phonePlaceholder;
       $("phone-cmd-win").textContent = phoneCmdWin || phonePlaceholder;
       $("copy-phone-cmd").disabled = !phoneCmd;
+      $("copy-phone-cmd-jsdelivr").disabled = !phoneCmdJsdelivr;
       $("copy-phone-cmd-raw").disabled = !phoneCmdRaw;
       $("copy-phone-cmd-statically").disabled = !phoneCmdStatically;
       $("copy-phone-cmd-win").disabled = !phoneCmdWin;
       $("copied-phone-cmd").hidden = true;
+      $("copied-phone-cmd-jsdelivr").hidden = true;
       $("copied-phone-cmd-raw").hidden = true;
       $("copied-phone-cmd-statically").hidden = true;
       $("copied-phone-cmd-win").hidden = true;
@@ -1150,6 +1177,7 @@ if (typeof document !== "undefined") {
     bindCopy("copy-cf", "cf-cmd", "copied-cf");
     bindCopy("copy-cf-win", "cf-cmd-win", "copied-cf-win");
     bindCopy("copy-phone-cmd", "phone-cmd", "copied-phone-cmd");
+    bindCopy("copy-phone-cmd-jsdelivr", "phone-cmd-jsdelivr", "copied-phone-cmd-jsdelivr");
     bindCopy("copy-phone-cmd-raw", "phone-cmd-raw", "copied-phone-cmd-raw");
     bindCopy("copy-phone-cmd-statically", "phone-cmd-statically", "copied-phone-cmd-statically");
     bindCopy("copy-phone-cmd-win", "phone-cmd-win", "copied-phone-cmd-win");
