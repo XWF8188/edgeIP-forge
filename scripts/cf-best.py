@@ -22,12 +22,18 @@ cf-best.py — edge-forge 测速脚本（Python 3 标准库，Windows/macOS/Linu
 
 版本：--version 查看（edge-forge cf-best x.y.z），报告头也带版本号，
 方便确认下载到的是不是最新版（下载失败误跑旧版时先查这个）。
+
+多运营商：一条线路只能测当前运营商。电信 / 联通 / 移动分别在各自网络跑，
+每次 CF 优选除 .md 外同步输出同名 .json；再用
+--merge 电信.json 联通.json 移动.json 合并归类（同运营商多份取最新）。
 """
 
 import argparse
 import concurrent.futures
 import datetime
 import ipaddress
+import json
+import os
 import platform
 import random
 import re
@@ -38,7 +44,7 @@ import sys
 import time
 import urllib.request
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 
 # ---------------------------------------------------------------------------
 # 基础数据
@@ -68,6 +74,16 @@ REGIONS = [
 REGION_BY_COLO = {colo: key for key, _name, colos in REGIONS for colo in colos}
 REGION_NAME = {key: name for key, name, _c in REGIONS}
 REGION_NAME["other"] = "其它"
+
+# 多运营商合并顺序与标签归一化：一台机器一条线路只能测当前运营商，
+# 三家分别在各自网络跑，再把 JSON 报告合并归类。
+ISP_ORDER = ["电信", "联通", "移动", "其它"]
+ISP_ALIASES = {
+    "telecom": "电信", "china telecom": "电信", "电信": "电信",
+    "unicom": "联通", "china unicom": "联通", "联通": "联通",
+    "mobile": "移动", "china mobile": "移动", "移动": "移动",
+    "other": "其它", "其它": "其它", "其他": "其它",
+}
 
 # DMIT 官方公开测试 IP（来源：lg.dmit.sh 及公开评测整理，核实日期 2026-12-24；
 # 测试 IP 可能随商家调整变化，测不通不代表机房不好，可去 lg.dmit.sh 查最新）
@@ -145,7 +161,7 @@ def expand_combos(ips, ports):
 def fetch_cf_ranges(timeout=5):
     """尝试从 CF 官网更新 IP 段，失败用内置列表。返回 (ranges, 来源说明)。"""
     try:
-        req = urllib.request.Request(CF_RANGES_URL, headers={"User-Agent": "cf-best/0.1.2"})
+        req = urllib.request.Request(CF_RANGES_URL, headers={"User-Agent": "cf-best/0.1.3"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             text = resp.read().decode("utf-8", "replace")
         ranges = []
@@ -202,7 +218,7 @@ def https_get_via_ip(ip, host, path, timeout=6.0, max_bytes=65536, port=443):
     raw = socket.create_connection((ip, port), timeout=timeout)
     try:
         with ctx.wrap_socket(raw, server_hostname=host) as tls:
-            req = ("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: cf-best/0.1.2\r\n"
+            req = ("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: cf-best/0.1.3\r\n"
                    "Accept: */*\r\nConnection: close\r\n\r\n" % (path, host))
             tls.sendall(req.encode("ascii"))
             chunks = []
@@ -266,7 +282,7 @@ def download_speed(ip, nbytes=5_000_000, timeout=10.0, port=443):
         with ctx.wrap_socket(raw, server_hostname=SPEED_HOST) as tls:
             tls.settimeout(timeout)
             req = ("GET /__down?bytes=%d HTTP/1.1\r\nHost: %s\r\n"
-                   "User-Agent: cf-best/0.1.2\r\nConnection: close\r\n\r\n"
+                   "User-Agent: cf-best/0.1.3\r\nConnection: close\r\n\r\n"
                    % (nbytes, SPEED_HOST))
             tls.sendall(req.encode("ascii"))
             header_done = False
@@ -613,6 +629,342 @@ def build_report(results, regions, keep, isp, domain, notes=None, now=None,
 
 
 # ---------------------------------------------------------------------------
+# JSON 报告与多运营商合并
+# ---------------------------------------------------------------------------
+
+def normalize_isp(value):
+    """运营商标签归一化；未知标签归入「其它」，避免合并时多出散乱分节。"""
+    text = str(value or "").strip()
+    return ISP_ALIASES.get(text.lower(), ISP_ALIASES.get(text, "其它"))
+
+
+def _json_number(value):
+    return round(float(value), 2) if value is not None else None
+
+
+def _entry_json(row, others, rank=None, include_actual_region=False):
+    entry = {
+        "ip": row["ip"],
+        "port": int(row.get("port", 443)),
+        "address": row_addr(row),
+        "colo": (row.get("colo") or "").strip().upper(),
+        "latency_ms": _json_number(row.get("latency_ms")),
+        "speed_mbps": _json_number(row.get("speed_mbps")),
+        "other_ports": [
+            {"port": int(r.get("port", 443)),
+             "latency_ms": _json_number(r.get("latency_ms")),
+             "speed_mbps": _json_number(r.get("speed_mbps"))}
+            for r in others
+        ],
+    }
+    if rank is not None:
+        entry = {"rank": rank, **entry}
+    if include_actual_region:
+        region = colo_region(row.get("colo"))
+        entry["actual_region"] = region
+        entry["actual_region_name"] = REGION_NAME[region]
+    return entry
+
+
+def build_report_data(results, regions, keep, isp, domain, notes=None,
+                      now=None, ports=None):
+    """把一次 CF 优选结果整理成可 JSON 序列化的结构化报告。
+
+    与 Markdown 报告同源：落点分布、各地区去重排名、无落点备选和其它落点
+    都保留，方便电信 / 联通 / 移动分别测完后合并归类。
+    """
+    now = now or datetime.datetime.now()
+    selected = [key for key, _name, _colos in REGIONS if key in regions]
+    by_region = {}
+    for row in results:
+        by_region.setdefault(colo_region(row["colo"]), []).append(row)
+
+    rankings = {}
+    for key in selected:
+        entries = dedupe_by_ip(by_region.get(key, []))[:keep]
+        rankings[key] = [
+            _entry_json(row, others, rank=i)
+            for i, (row, others) in enumerate(entries, 1)
+        ]
+
+    missing = [key for key in selected if not by_region.get(key)]
+    fallback = []
+    if missing and results:
+        fallback = [
+            _entry_json(row, others, include_actual_region=True)
+            for row, others in fallback_entries(results, keep)
+        ]
+
+    other_entries = dedupe_by_ip(by_region.get("other", []))[:keep]
+    return {
+        "schema_version": 1,
+        "report_type": "cloudflare_best",
+        "script_version": __version__,
+        "generated_at": now.isoformat(timespec="seconds"),
+        "isp": normalize_isp(isp),
+        "domain": domain,
+        "ports": parse_ports(ports if ports is not None else [443]),
+        "regions": selected,
+        "keep": keep,
+        "distribution": [
+            {
+                "region": key,
+                "region_name": REGION_NAME[key],
+                "count": total,
+                "colos": dict(colos),
+            }
+            for key, total, colos in landing_distribution(results)
+        ],
+        "rankings": rankings,
+        "missing_regions": missing,
+        "fallback": fallback,
+        "other": [
+            _entry_json(row, others, rank=i, include_actual_region=True)
+            for i, (row, others) in enumerate(other_entries, 1)
+        ],
+        "notes": list(notes or []),
+    }
+
+
+def json_path_for(report_path):
+    """Markdown 报告路径 -> 同名 JSON 路径。"""
+    root, ext = os.path.splitext(report_path)
+    return (root if ext else report_path) + ".json"
+
+
+def _parse_report_time(value):
+    if isinstance(value, datetime.datetime):
+        return value
+    text = str(value or "").strip().replace("Z", "+00:00")
+    if not text:
+        return None
+    try:
+        parsed = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y%m%d-%H%M%S"):
+            try:
+                parsed = datetime.datetime.strptime(text, fmt)
+                break
+            except ValueError:
+                continue
+        else:
+            return None
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone().replace(tzinfo=None)
+    return parsed
+
+
+def load_merge_reports(paths):
+    """读取待合并的 JSON 报告；格式不对时抛 ValueError 并指出文件。"""
+    reports = []
+    for path in paths:
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except OSError as e:
+            raise ValueError("读不到合并文件 %s：%s" % (path, e))
+        except json.JSONDecodeError as e:
+            raise ValueError("合并文件 %s 不是有效 JSON：%s" % (path, e))
+        if not isinstance(data, dict) or not isinstance(data.get("rankings"), dict):
+            raise ValueError(
+                "合并文件 %s 不是 cf-best 的 JSON 报告（缺 rankings）" % path)
+        report = dict(data)
+        report["isp"] = normalize_isp(data.get("isp"))
+        generated = _parse_report_time(data.get("generated_at"))
+        if generated is None:
+            generated = datetime.datetime.fromtimestamp(os.path.getmtime(path))
+            report["generated_at"] = generated.isoformat(timespec="seconds")
+        report["_generated_dt"] = generated
+        report["_source_file"] = str(path)
+        reports.append(report)
+    return reports
+
+
+def select_latest_reports(reports):
+    """同运营商多份报告取 generated_at 最新一份；时间相同取后传入的。"""
+    latest = {}
+    discarded = []
+    for index, report in enumerate(reports):
+        isp = normalize_isp(report.get("isp"))
+        generated = report.get("_generated_dt") or _parse_report_time(
+            report.get("generated_at")) or datetime.datetime.min
+        candidate = (generated, index, report)
+        if isp not in latest:
+            latest[isp] = candidate
+        elif candidate[:2] > latest[isp][:2]:
+            discarded.append(latest[isp][2])
+            latest[isp] = candidate
+        else:
+            discarded.append(report)
+    return ({isp: item[2] for isp, item in latest.items()}, discarded)
+
+
+def _format_entry(entry):
+    if not entry:
+        return "无落点"
+    address = entry.get("address") or "%s:%s" % (
+        entry.get("ip", ""), entry.get("port", 443))
+    latency = entry.get("latency_ms")
+    speed = entry.get("speed_mbps")
+    parts = [address]
+    if entry.get("colo"):
+        parts.append(str(entry["colo"]))
+    if latency is not None:
+        parts.append("%.0fms" % float(latency))
+    if speed is not None:
+        parts.append("%.1fMbps" % float(speed))
+    return " ".join(parts)
+
+
+def _report_time_text(report):
+    generated = report.get("_generated_dt") or _parse_report_time(
+        report.get("generated_at"))
+    if generated:
+        return generated.strftime("%Y-%m-%d %H:%M:%S")
+    return str(report.get("generated_at") or "未知时间")
+
+
+def build_merged_report(reports, now=None):
+    """纯函数：把多份运营商 JSON 报告合并成归类 Markdown。
+
+    开头是地区 × 运营商最佳组合一览；随后按电信 / 联通 / 移动 / 其它分节，
+    每节地区日本置顶。缺哪家明确写「未测」，同运营商多份只用最新一份。
+    """
+    now = now or datetime.datetime.now()
+    latest, discarded = select_latest_reports(reports)
+
+    region_keys = [key for key, _name, _colos in REGIONS]
+    if any((report.get("other") or []) for report in latest.values()):
+        region_keys.append("other")
+
+    out = [
+        "# Cloudflare 优选 IP 多运营商合并报告",
+        "",
+        "- 脚本版本：edge-forge cf-best %s" % __version__,
+        "- 合并时间：%s" % now.strftime("%Y-%m-%d %H:%M:%S"),
+        "- 说明：一台机器一条线路只能测当前运营商；电信 / 联通 / 移动须分别"
+        "在各自网络跑，再把 JSON 报告合并。节点地址填 IP、端口填测出的端口，"
+        "SNI / Host 保持各报告的隧道域名。",
+    ]
+    if discarded:
+        details = "；".join(
+            "%s %s（%s）" % (
+                normalize_isp(r.get("isp")), _report_time_text(r),
+                os.path.basename(r.get("_source_file", "未知文件")))
+            for r in discarded)
+        out.append("- 同运营商多份报告已取最新一份，未采用旧报告：%s" % details)
+    out.extend([
+        "",
+        "## 汇总：地区 × 运营商最佳组合",
+        "",
+        "| 地区 | %s |" % " | ".join(ISP_ORDER),
+        "|---|---|---|---|---|",
+    ])
+
+    for key in region_keys:
+        cells = []
+        for isp in ISP_ORDER:
+            report = latest.get(isp)
+            if report is None:
+                cells.append("未测")
+                continue
+            if key == "other":
+                entries = report.get("other") or []
+            else:
+                selected = report.get("regions") or []
+                if selected and key not in selected:
+                    cells.append("未测该地区")
+                    continue
+                entries = (report.get("rankings") or {}).get(key) or []
+            cells.append(_format_entry(entries[0]) if entries else "无落点")
+        out.append("| %s | %s |" % (REGION_NAME[key], " | ".join(cells)))
+    out.append("")
+
+    for isp in ISP_ORDER:
+        out.append("## %s" % isp)
+        out.append("")
+        report = latest.get(isp)
+        if report is None:
+            out.append("未测：没有收到%s的 JSON 报告。请在%s网络下关代理跑一次"
+                       " cf-best.py，再把同名 .json 一起合并。" % (isp, isp))
+            out.append("")
+            continue
+
+        out.append("- 报告时间：%s" % _report_time_text(report))
+        if report.get("_source_file"):
+            out.append("- 来源文件：%s" % os.path.basename(report["_source_file"]))
+        if report.get("domain"):
+            out.append("- 隧道域名：%s" % report["domain"])
+        if report.get("ports"):
+            out.append("- 测速端口：%s" % ",".join(
+                str(p) for p in report["ports"]))
+        distribution = report.get("distribution") or []
+        if distribution:
+            out.append("- 落点分布：%s" % "；".join(
+                "%s %s" % (item.get("region_name") or REGION_NAME.get(
+                    item.get("region"), item.get("region", "")),
+                           item.get("count", 0))
+                for item in distribution))
+        out.append("")
+
+        selected = report.get("regions") or region_keys
+        ordered = [key for key in region_keys if key in selected or key == "other"]
+        for key in ordered:
+            entries = ((report.get("other") or []) if key == "other"
+                       else (report.get("rankings") or {}).get(key) or [])
+            if key == "other" and not entries:
+                continue
+            out.append("### %s" % REGION_NAME[key])
+            out.append("")
+            if not entries:
+                out.append("无落点：%s本次抽样没有 IP 落到%s。"
+                           % (isp, REGION_NAME[key]))
+                out.append("")
+                continue
+            out.append("| 排名 | IP:端口 | 机房 | 延迟 ms | 下载 Mbps |")
+            out.append("|---|---|---|---|---|")
+            for i, entry in enumerate(entries, 1):
+                latency = entry.get("latency_ms")
+                speed = entry.get("speed_mbps")
+                out.append("| %d | %s | %s | %s | %s |" % (
+                    entry.get("rank", i),
+                    entry.get("address") or "%s:%s" % (
+                        entry.get("ip", ""), entry.get("port", 443)),
+                    entry.get("colo", "-"),
+                    "%.0f" % float(latency) if latency is not None else "-",
+                    "%.1f" % float(speed) if speed is not None else "-",
+                ))
+            out.append("")
+
+        fallback = report.get("fallback") or []
+        if fallback:
+            missing = report.get("missing_regions") or []
+            title = "备选"
+            if missing:
+                title += "（%s无落点时先用这些）" % "、".join(
+                    REGION_NAME.get(key, key) for key in missing)
+            out.append("### %s" % title)
+            out.append("")
+            out.append("| IP:端口 | 机房 | 实际地区 | 延迟 ms | 下载 Mbps |")
+            out.append("|---|---|---|---|---|")
+            for entry in fallback:
+                latency = entry.get("latency_ms")
+                speed = entry.get("speed_mbps")
+                out.append("| %s | %s | %s | %s | %s |" % (
+                    entry.get("address") or "%s:%s" % (
+                        entry.get("ip", ""), entry.get("port", 443)),
+                    entry.get("colo", "-"),
+                    entry.get("actual_region_name") or REGION_NAME.get(
+                        entry.get("actual_region"), "-"),
+                    "%.0f" % float(latency) if latency is not None else "-",
+                    "%.1f" % float(speed) if speed is not None else "-",
+                ))
+            out.append("")
+
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------------------
 # DMIT 测速
 # ---------------------------------------------------------------------------
 
@@ -758,7 +1110,13 @@ def parse_args(argv=None):
                    help="手机模式（a-Shell mini 等终端 App）：降低并发与抽样量、"
                         "减小测速体积，防发热和被运营商限速，报告更紧凑")
     p.add_argument("--seed", type=int, default=None, help="随机种子（复现抽样用，一般不用填）")
-    p.add_argument("--output", default="", help="报告文件路径（默认 cf-best-report-<时间>.md）")
+    p.add_argument("--merge", nargs="+", metavar="JSON",
+                   help="合并多份运营商 JSON 报告并归类，如 "
+                        "--merge 电信.json 联通.json 移动.json"
+                        "（通配符由 shell 展开；同运营商多份取最新）")
+    p.add_argument("--output", default="",
+                   help="报告文件路径（默认 cf-best-report-<时间>.md；"
+                        "合并模式默认 cf-best-merged-<时间>.md）")
     args = p.parse_args(argv)
 
     try:
@@ -779,8 +1137,7 @@ def parse_args(argv=None):
         args.sample_adjusted_from = args.sample
         args.sample = max(40, -(-args.sample // len(args.ports)))
 
-    args.isp = {"telecom": "电信", "unicom": "联通", "mobile": "移动", "other": "其它"}.get(
-        args.isp, args.isp)
+    args.isp = normalize_isp(args.isp)
     args.regions = [r.strip().lower() for r in args.regions.split(",") if r.strip()]
     unknown = [r for r in args.regions if r not in REGION_NAME]
     if unknown:
@@ -791,39 +1148,71 @@ def parse_args(argv=None):
 def main(argv=None):
     args = parse_args(argv)
 
-    import os
-    if any(os.environ.get(k) for k in ("https_proxy", "HTTPS_PROXY",
-                                       "http_proxy", "HTTP_PROXY", "all_proxy")):
-        print("提醒：检测到代理环境变量，测速前请关掉代理/VPN，"
-              "否则测的是代理线路、结果不准。")
-
-    if args.phone:
-        print("手机模式：并发 %d、抽样约 %d 个 IP × %d 个端口，已降速防发热；"
-              "请关掉 Surge 等代理再测。"
-              % (args.workers, args.sample, len(args.ports)))
-
-    if args.dmit:
-        report = run_dmit(args)
-    else:
-        if not args.domain:
-            print("错误：CF 优选模式需要 --domain 隧道域名"
-                  "（或加 --dmit 测 DMIT 机房）", file=sys.stderr)
+    report_data = None
+    if args.merge:
+        if args.dmit:
+            print("错误：--merge 不能与 --dmit 同时使用", file=sys.stderr)
             return 2
-        results, notes = run_cf_scan(args)
-        report = build_report(results, args.regions, args.keep, args.isp,
-                              args.domain, notes, compact=args.phone,
-                              ports=args.ports)
+        try:
+            reports = load_merge_reports(args.merge)
+        except ValueError as e:
+            print("错误：%s" % e, file=sys.stderr)
+            return 2
+        now = datetime.datetime.now()
+        report = build_merged_report(reports, now=now)
+        default_output = "cf-best-merged-%s.md" % now.strftime("%Y%m%d-%H%M%S")
+    else:
+        if any(os.environ.get(k) for k in ("https_proxy", "HTTPS_PROXY",
+                                           "http_proxy", "HTTP_PROXY", "all_proxy")):
+            print("提醒：检测到代理环境变量，测速前请关掉代理/VPN，"
+                  "否则测的是代理线路、结果不准。")
+
+        if args.phone:
+            print("手机模式：并发 %d、抽样约 %d 个 IP × %d 个端口，已降速防发热；"
+                  "请关掉 Surge 等代理再测。"
+                  % (args.workers, args.sample, len(args.ports)))
+
+        if args.dmit:
+            report = run_dmit(args)
+            default_output = "cf-best-report-%s.md" % datetime.datetime.now().strftime(
+                "%Y%m%d-%H%M%S")
+        else:
+            if not args.domain:
+                print("错误：CF 优选模式需要 --domain 隧道域名"
+                      "（或加 --dmit 测 DMIT 机房、--merge 合并 JSON 报告）",
+                      file=sys.stderr)
+                return 2
+            results, notes = run_cf_scan(args)
+            now = datetime.datetime.now()
+            report = build_report(results, args.regions, args.keep, args.isp,
+                                  args.domain, notes, now=now,
+                                  compact=args.phone, ports=args.ports)
+            report_data = build_report_data(
+                results, args.regions, args.keep, args.isp, args.domain,
+                notes, now=now, ports=args.ports)
+            default_output = "cf-best-report-%s.md" % now.strftime("%Y%m%d-%H%M%S")
 
     print()
     print(report)
-    out_path = args.output or "cf-best-report-%s.md" % datetime.datetime.now().strftime(
-        "%Y%m%d-%H%M%S")
+    out_path = args.output or default_output
     try:
         with open(out_path, "w", encoding="utf-8") as f:
             f.write(report)
         print("报告已存：%s" % out_path)
     except OSError as e:
         print("报告存文件失败：%s" % e, file=sys.stderr)
+        return 1
+
+    if report_data is not None:
+        data_path = json_path_for(out_path)
+        try:
+            with open(data_path, "w", encoding="utf-8") as f:
+                json.dump(report_data, f, ensure_ascii=False, indent=2)
+                f.write("\n")
+            print("JSON 报告已存：%s（多运营商合并用）" % data_path)
+        except OSError as e:
+            print("JSON 报告存文件失败：%s" % e, file=sys.stderr)
+            return 1
     return 0
 
 

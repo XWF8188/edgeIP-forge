@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """cf-best.py 离线单元测试（假数据，不联网）。运行：python3 -m unittest discover tests -v"""
+import datetime
+import json
 import os
 import random
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
@@ -361,6 +364,123 @@ class TestVersion(unittest.TestCase):
         md = cf.build_report(rows, ["jp"], 3, "电信", "t.example.com",
                              ports=[443])
         self.assertIn("- 脚本版本：edge-forge cf-best %s" % cf.__version__, md)
+
+
+class TestJsonAndMerge(unittest.TestCase):
+    def rows(self, ip="172.64.53.190", colo="NRT"):
+        return [
+            {"ip": ip, "port": 8443, "colo": colo,
+             "latency_ms": 42, "speed_mbps": 27.6},
+            {"ip": ip, "port": 2053, "colo": colo,
+             "latency_ms": 55, "speed_mbps": 47.9},
+            {"ip": "162.159.17.0", "port": 8443, "colo": "SIN",
+             "latency_ms": 72, "speed_mbps": 27.8},
+        ]
+
+    def report_data(self, isp, generated_at, ip="172.64.53.190"):
+        return cf.build_report_data(
+            self.rows(ip=ip), ["jp", "tw", "sg"], 3, isp,
+            "et.example.io", notes=["测试备注"], now=generated_at,
+            ports=[443, 2053, 8443])
+
+    def test_report_data_json_fields(self):
+        now = datetime.datetime(2026, 12, 24, 12, 30, 53)
+        data = self.report_data("telecom", now)
+        encoded = json.dumps(data, ensure_ascii=False)
+        decoded = json.loads(encoded)
+        self.assertEqual(decoded["isp"], "电信")
+        self.assertEqual(decoded["generated_at"], "2026-12-24T12:30:53")
+        self.assertEqual(decoded["domain"], "et.example.io")
+        self.assertEqual(decoded["ports"], [443, 2053, 8443])
+        self.assertEqual(decoded["distribution"][0]["region"], "jp")
+        self.assertEqual(decoded["distribution"][0]["colos"], {"NRT": 2})
+        jp = decoded["rankings"]["jp"][0]
+        self.assertEqual(jp["address"], "172.64.53.190:2053")
+        self.assertEqual(jp["colo"], "NRT")
+        self.assertEqual(jp["latency_ms"], 55)
+        self.assertEqual(jp["speed_mbps"], 47.9)
+        self.assertEqual(jp["other_ports"][0]["port"], 8443)
+        self.assertEqual(decoded["missing_regions"], ["tw"])
+        self.assertTrue(decoded["fallback"])
+        self.assertEqual(decoded["fallback"][0]["actual_region"], "jp")
+        self.assertEqual(cf.json_path_for("cf-best-report-x.md"),
+                         "cf-best-report-x.json")
+        self.assertEqual(cf.json_path_for("report"), "report.json")
+
+    def test_merge_args(self):
+        args = cf.parse_args(["--merge", "电信.json", "联通.json", "移动.json"])
+        self.assertEqual(args.merge, ["电信.json", "联通.json", "移动.json"])
+
+    def test_merged_report_order_summary_and_missing(self):
+        telecom = self.report_data(
+            "电信", datetime.datetime(2026, 12, 24, 12, 0, 0))
+        unicom = self.report_data(
+            "联通", datetime.datetime(2026, 12, 24, 12, 5, 0),
+            ip="104.16.8.8")
+        md = cf.build_merged_report(
+            [unicom, telecom],
+            now=datetime.datetime(2026, 12, 24, 13, 0, 0))
+        self.assertIn("## 汇总：地区 × 运营商最佳组合", md)
+        self.assertIn("| 地区 | 电信 | 联通 | 移动 | 其它 |", md)
+        self.assertIn("172.64.53.190:2053 NRT 55ms 47.9Mbps", md)
+        self.assertIn("104.16.8.8:2053 NRT 55ms 47.9Mbps", md)
+        self.assertLess(md.index("## 电信"), md.index("## 联通"))
+        self.assertLess(md.index("## 联通"), md.index("## 移动"))
+        self.assertLess(md.index("## 移动"), md.index("## 其它"))
+        self.assertIn("## 移动\n\n未测", md)
+        self.assertIn("## 其它\n\n未测", md)
+        telecom_section = md.split("## 电信")[1].split("## 联通")[0]
+        self.assertLess(telecom_section.index("### 日本"),
+                        telecom_section.index("### 台湾"))
+        self.assertIn("备选（台湾无落点时先用这些）", telecom_section)
+
+    def test_merge_latest_per_isp_wins(self):
+        old = self.report_data(
+            "电信", datetime.datetime(2026, 12, 24, 10, 0, 0),
+            ip="104.16.1.1")
+        new = self.report_data(
+            "电信", datetime.datetime(2026, 12, 24, 12, 0, 0),
+            ip="172.64.53.190")
+        old["_source_file"] = "old-telecom.json"
+        new["_source_file"] = "new-telecom.json"
+        md = cf.build_merged_report([new, old])
+        self.assertIn("同运营商多份报告已取最新一份", md)
+        self.assertIn("2026-12-24 12:00:00", md)
+        self.assertIn("old-telecom.json", md)
+        summary = md.split("## 电信")[0]
+        self.assertIn("172.64.53.190:2053", summary)
+        self.assertNotIn("104.16.1.1", summary)
+
+    def test_load_and_main_merge_files(self):
+        telecom = self.report_data(
+            "电信", datetime.datetime(2026, 12, 24, 12, 0, 0))
+        mobile = self.report_data(
+            "移动", datetime.datetime(2026, 12, 24, 12, 10, 0),
+            ip="104.16.7.7")
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for name, data in [("电信.json", telecom), ("移动.json", mobile)]:
+                path = os.path.join(tmp, name)
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False)
+                paths.append(path)
+            loaded = cf.load_merge_reports(paths)
+            self.assertEqual([r["isp"] for r in loaded], ["电信", "移动"])
+            output = os.path.join(tmp, "merged.md")
+            self.assertEqual(cf.main(["--merge"] + paths +
+                                     ["--output", output]), 0)
+            with open(output, encoding="utf-8") as f:
+                md = f.read()
+            self.assertIn("## 联通\n\n未测", md)
+            self.assertIn("104.16.7.7:2053", md)
+
+    def test_load_merge_rejects_non_report_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "bad.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"hello": "world"}, f)
+            with self.assertRaises(ValueError):
+                cf.load_merge_reports([path])
 
 
 if __name__ == "__main__":
