@@ -48,15 +48,16 @@ Windows PowerShell（5.1 不支持 `&&` 分隔、`curl` 是 Invoke-WebRequest �
 生成器页面每个命令区都有分开的 Windows 版，直接复制那版最省事）：
 
 ```powershell
-curl.exe -fsSL --connect-timeout 10 https://edge.weibreeze.com/cf-best.py -o cf-best.py; if ($LASTEXITCODE -ne 0) { curl.exe -fsSL --connect-timeout 10 https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/cf-best.py -o cf-best.py }; if ($LASTEXITCODE -ne 0) { curl.exe -fsSL --connect-timeout 10 https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py -o cf-best.py }; if ($LASTEXITCODE -ne 0) { curl.exe -fsSL --connect-timeout 10 https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/cf-best.py -o cf-best.py }; if ($LASTEXITCODE -eq 0) { py cf-best.py --domain 'tunnel.example.com' } else { Write-Host '脚本下载失败：主地址和三个镜像都连不上，检查网络后重试（旧版脚本未运行）' }
+curl.exe -fsSL https://edge.weibreeze.com/cf-best.py -o cf-best.py; py cf-best.py --domain 'tunnel.example.com'
 ```
 
 没装 Python 的先到 python.org 装，安装时勾上 Add python.exe to PATH。
 
-下载带镜像兜底：命令先试主地址 edge.weibreeze.com，失败自动换 jsDelivr、
-GitHub raw、statically 三个镜像。打不开（连接被重置、超时）是网络问题，
-不是脚本坏了，命令会自动换，不用手动处理；四个都失败会明确报错停下，
-**不会误跑目录里残留的旧版脚本**。要是报 `unrecognized arguments`
+主命令只从主地址 edge.weibreeze.com 下载，所以短。主地址打不开
+（连接被重置、超时）是网络问题，不是脚本坏了：改复制生成器页面下方
+的备选命令（jsDelivr / GitHub raw / statically 镜像，各一条完整短命令）。
+Windows 版下载失败时先别继续跑、换备选重试，
+**避免误跑目录里残留的旧版脚本**；Mac / Linux 版下载失败会自动停下。要是报 `unrecognized arguments`
 （比如旧版没有 `--ports`），多半是下载失败跑了旧版，
 用 `py cf-best.py --version`（Mac / Linux：`python3 cf-best.py --version`）
 查版本，报告头也带版本号。手动下载地址（relay.sh 把文件名换掉即可）：
@@ -174,7 +175,7 @@ LAX / SJC = 美国西海岸）；
 移动流量各测一份，标签别标错，别混用）。
 a-Shell 版每段命令都是两行、只有一个 curl（默认 edge.weibreeze.com，
 备选 jsDelivr / raw / statically 手动换），整段两行一起复制粘贴、不要拼成一行；
-Mac / Linux 版用 python3 内置 urllib 顺序试主地址加三镜像自动兜底。
+电脑版主命令只用 edge.weibreeze.com 一个地址，镜像在页面下方作备选命令。
 
 成功长什么样：终端出现按地区分组的排名表和一句用法提示，
 最后一行写报告存到了哪个文件。挑 IP 换节点行地址的方法和电脑版第 3 步一样。
@@ -251,8 +252,9 @@ Mac / Linux 版用 python3 内置 urllib 顺序试主地址加三镜像自动兜
 
 在哪操作：入口机的终端里。
 
-用生成器网页的部署命令最省事（自动 SSH 登录入口机、下载脚本带
-镜像兜底：edge.weibreeze.com 失败自动换 jsDelivr / raw / statically，入口机网络差也不怕）。
+用生成器网页的部署命令最省事（自动 SSH 登录入口机、只从
+edge.weibreeze.com 下载脚本所以命令短；主地址不通时把命令里的下载地址
+换成 jsDelivr / raw / statically 镜像，页面有说明）。
 也可以把项目里的 `scripts/relay.sh` 传到入口机上
 （scp、面板文件管理、或直接把内容粘贴存成文件都可以），然后按模式运行。
 查部署脚本版本：入口机上 `edge-forge version`。

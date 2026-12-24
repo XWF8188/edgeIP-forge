@@ -86,12 +86,14 @@ edge-forge/
    `curl` 是别名、`python3` 往往不存在），用生成器页面的 Windows 版命令，或：
 
    ```powershell
-   curl.exe -fsSL --connect-timeout 10 https://edge.weibreeze.com/cf-best.py -o cf-best.py; if ($LASTEXITCODE -ne 0) { curl.exe -fsSL --connect-timeout 10 https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/cf-best.py -o cf-best.py }; if ($LASTEXITCODE -ne 0) { curl.exe -fsSL --connect-timeout 10 https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/cf-best.py -o cf-best.py }; if ($LASTEXITCODE -ne 0) { curl.exe -fsSL --connect-timeout 10 https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/cf-best.py -o cf-best.py }; if ($LASTEXITCODE -eq 0) { py cf-best.py --domain 'tunnel.example.com' } else { Write-Host '脚本下载失败：主地址和三个镜像都连不上，检查网络后重试（旧版脚本未运行）' }
+   curl.exe -fsSL https://edge.weibreeze.com/cf-best.py -o cf-best.py; py cf-best.py --domain 'tunnel.example.com'
    ```
 
    没装 Python 的先到 python.org 装，安装时勾上 Add python.exe to PATH，
-   之后用 `py` 启动。命令带下载镜像兜底（见下「脚本下载镜像」），
-   raw 被重置会自动换镜像；三个都失败会报错停下，不会误跑旧版脚本。
+   之后用 `py` 启动。主命令只用 edge.weibreeze.com 一个下载地址，所以短；
+   主地址不通时改用生成器页面下方的备选命令（jsDelivr / raw / statically
+   镜像，见下「脚本下载镜像」）。Windows 版下载失败时先别继续跑，换备选重试，
+   避免误跑旧版脚本。
    下载后可用 `py cf-best.py --version` 确认版本（报告头也带版本号）。
 
    默认六个 HTTPS 端口全测；想测快点加 `--ports 443` 只测 443，
@@ -143,11 +145,12 @@ EF_MODE=relay EF_LISTEN=20000 EF_TARGET=203.0.113.10 EF_TARGET_PORT=443 EF_PROTO
 
 脚本主下载地址是 https://edge.weibreeze.com/cf-best.py
 （relay.sh 同理 https://edge.weibreeze.com/relay.sh），
-另有 jsDelivr、GitHub raw、statically 三个镜像兜底（GitHub 仓库文件的
+另有 jsDelivr、GitHub raw、statically 三个镜像（GitHub 仓库文件的
 CDN 镜像，内容一致）。部分网络会重置连接，这是网络问题，不是脚本坏了。
-Mac / Linux 版命令用 python3 内置 urllib 顺序试主地址加三镜像、失败自动换下一个；
-Windows 版用 curl.exe 串联兜底；中转部署命令在入口机上下载 `relay.sh`
-同样带镜像兜底。a-Shell mini 手机版例外：串联多个 curl
+电脑版主命令只用主地址一个下载地址、保持短；主地址不通时，
+生成器页面各命令区下方有三条备选命令（每个镜像一条完整短命令、单独复制），
+手动换一条跑。DMIT 测速命令同理；中转部署命令在入口机上只从主地址
+下载 `relay.sh`，不通时把命令里的下载地址换成镜像地址（页面有说明）。a-Shell mini 手机版例外：串联多个 curl
 会弹「Only one curl command at a time」，python urllib 下载又实测容易
 超时，而且它不解析 `&&`（整行会被当成一个 curl 命令）。所以手机版
 每段命令都是两行：第一行只有一个 curl、只用一个地址（默认 edge.weibreeze.com）

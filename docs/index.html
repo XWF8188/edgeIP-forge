@@ -311,12 +311,51 @@
           <strong>不要用 cmd</strong>；Mac / Linux 用终端粘贴对应版。
           Windows 版用 <code>curl.exe</code> 下载、<code>py</code> 启动 Python；
           没装 Python 的先到 python.org 装，安装时勾上 Add python.exe to PATH。</p>
-        <div class="notice"><strong>下载说明：</strong>命令先从 edge.weibreeze.com 下载脚本，
-          失败自动换 jsDelivr、GitHub raw、statically 三个镜像（部分网络会重置连接，
-          这是网络问题不是脚本坏了）。四个都失败会明确报错停下，
-          不会误跑目录里残留的旧版脚本。下载后想确认版本：
+        <div class="notice"><strong>下载说明：</strong>主命令只从 edge.weibreeze.com
+          下载脚本，所以短。主地址下载失败（连接被重置、超时是网络问题，
+          不是脚本坏了）时，改复制下面任意一条备选命令（jsDelivr / GitHub raw /
+          statically 镜像，内容一致）。Windows 版下载失败时先别让它继续跑，
+          换备选重试，避免误跑目录里残留的旧版脚本。下载后想确认版本：
           Windows <code>py cf-best.py --version</code>、
           Mac / Linux <code>python3 cf-best.py --version</code>。</div>
+        <p class="hint">主地址 edge.weibreeze.com 不通时，改复制下面备选命令
+          （每条都是完整短命令，单独复制即可）：</p>
+        <p class="cmd-label">备选一 · Windows PowerShell（jsDelivr 镜像）</p>
+        <pre><code id="cf-cmd-win-jsdelivr"></code></pre>
+        <div class="actions">
+          <button class="btn" id="copy-cf-win-jsdelivr" type="button">复制备选一 Windows 版（jsDelivr）</button>
+          <span class="muted" id="copied-cf-win-jsdelivr" hidden>已复制，去 PowerShell 粘贴回车。</span>
+        </div>
+        <p class="cmd-label">备选一 · Mac / Linux（jsDelivr 镜像）</p>
+        <pre><code id="cf-cmd-jsdelivr"></code></pre>
+        <div class="actions">
+          <button class="btn" id="copy-cf-jsdelivr" type="button">复制备选一 Mac / Linux 版（jsDelivr）</button>
+          <span class="muted" id="copied-cf-jsdelivr" hidden>已复制，去本地电脑的终端粘贴回车。</span>
+        </div>
+        <p class="cmd-label">备选二 · Windows PowerShell（GitHub raw 镜像）</p>
+        <pre><code id="cf-cmd-win-raw"></code></pre>
+        <div class="actions">
+          <button class="btn" id="copy-cf-win-raw" type="button">复制备选二 Windows 版（GitHub raw）</button>
+          <span class="muted" id="copied-cf-win-raw" hidden>已复制，去 PowerShell 粘贴回车。</span>
+        </div>
+        <p class="cmd-label">备选二 · Mac / Linux（GitHub raw 镜像）</p>
+        <pre><code id="cf-cmd-raw"></code></pre>
+        <div class="actions">
+          <button class="btn" id="copy-cf-raw" type="button">复制备选二 Mac / Linux 版（GitHub raw）</button>
+          <span class="muted" id="copied-cf-raw" hidden>已复制，去本地电脑的终端粘贴回车。</span>
+        </div>
+        <p class="cmd-label">备选三 · Windows PowerShell（statically 镜像）</p>
+        <pre><code id="cf-cmd-win-statically"></code></pre>
+        <div class="actions">
+          <button class="btn" id="copy-cf-win-statically" type="button">复制备选三 Windows 版（statically）</button>
+          <span class="muted" id="copied-cf-win-statically" hidden>已复制，去 PowerShell 粘贴回车。</span>
+        </div>
+        <p class="cmd-label">备选三 · Mac / Linux（statically 镜像）</p>
+        <pre><code id="cf-cmd-statically"></code></pre>
+        <div class="actions">
+          <button class="btn" id="copy-cf-statically" type="button">复制备选三 Mac / Linux 版（statically）</button>
+          <span class="muted" id="copied-cf-statically" hidden>已复制，去本地电脑的终端粘贴回车。</span>
+        </div>
       </div>
     </aside>
   </div>
@@ -435,8 +474,7 @@
         整段两行一起复制粘贴，a-Shell 会逐行执行；不要拼成一行，
         也不要用 <code>&amp;&amp;</code> 连接（a-Shell mini 不解析它，会把整行当成 curl 参数）。
         若第一行下载失败，先不要运行第二行，换一段备选命令重试，避免误跑旧脚本。
-        Mac / Linux 版（模块一等）仍用 python3 内置 urllib 顺序试主地址加三镜像；
-        Windows 版仍用 curl.exe 串联兜底。
+        电脑版主命令同样只用 edge.weibreeze.com 一个地址，镜像在各命令区下方作备选。
         测速耗流量、手机会发热，插着电、连 WiFi 测更好；晚高峰测最准。
         手机脚本版测的是手机当前线路，运营商标签选当前线路那家。</p>
     </div>
@@ -474,8 +512,45 @@
       <button class="btn" id="copy-dmit-speed" type="button">复制 Mac / Linux 版</button>
       <span class="muted" id="copied-dmit-speed" hidden>已复制，去本地电脑的终端粘贴回车。</span>
     </div>
-    <p class="hint">下载先走 edge.weibreeze.com，失败自动换 jsDelivr / raw / statically 三个镜像，
-      四个都失败会报错停下、不会误跑旧版脚本。</p>
+    <p class="hint">主命令只从 edge.weibreeze.com 下载。主地址不通时，
+      改复制下面备选命令（每条完整短命令、单独复制）；Windows 版下载失败先别继续跑，
+      换备选重试，避免误跑旧版脚本。</p>
+    <p class="cmd-label">备选一 · Windows PowerShell（jsDelivr 镜像）</p>
+    <pre><code id="dmit-speed-cmd-win-jsdelivr"></code></pre>
+    <div class="actions">
+      <button class="btn" id="copy-dmit-speed-win-jsdelivr" type="button">复制备选一 Windows 版（jsDelivr）</button>
+      <span class="muted" id="copied-dmit-speed-win-jsdelivr" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
+    </div>
+    <p class="cmd-label">备选一 · Mac / Linux（jsDelivr 镜像）</p>
+    <pre><code id="dmit-speed-cmd-jsdelivr"></code></pre>
+    <div class="actions">
+      <button class="btn" id="copy-dmit-speed-jsdelivr" type="button">复制备选一 Mac / Linux 版（jsDelivr）</button>
+      <span class="muted" id="copied-dmit-speed-jsdelivr" hidden>已复制，去本地电脑的终端粘贴回车。</span>
+    </div>
+    <p class="cmd-label">备选二 · Windows PowerShell（GitHub raw 镜像）</p>
+    <pre><code id="dmit-speed-cmd-win-raw"></code></pre>
+    <div class="actions">
+      <button class="btn" id="copy-dmit-speed-win-raw" type="button">复制备选二 Windows 版（GitHub raw）</button>
+      <span class="muted" id="copied-dmit-speed-win-raw" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
+    </div>
+    <p class="cmd-label">备选二 · Mac / Linux（GitHub raw 镜像）</p>
+    <pre><code id="dmit-speed-cmd-raw"></code></pre>
+    <div class="actions">
+      <button class="btn" id="copy-dmit-speed-raw" type="button">复制备选二 Mac / Linux 版（GitHub raw）</button>
+      <span class="muted" id="copied-dmit-speed-raw" hidden>已复制，去本地电脑的终端粘贴回车。</span>
+    </div>
+    <p class="cmd-label">备选三 · Windows PowerShell（statically 镜像）</p>
+    <pre><code id="dmit-speed-cmd-win-statically"></code></pre>
+    <div class="actions">
+      <button class="btn" id="copy-dmit-speed-win-statically" type="button">复制备选三 Windows 版（statically）</button>
+      <span class="muted" id="copied-dmit-speed-win-statically" hidden>已复制，去 PowerShell 粘贴回车（不要用 cmd）。</span>
+    </div>
+    <p class="cmd-label">备选三 · Mac / Linux（statically 镜像）</p>
+    <pre><code id="dmit-speed-cmd-statically"></code></pre>
+    <div class="actions">
+      <button class="btn" id="copy-dmit-speed-statically" type="button">复制备选三 Mac / Linux 版（statically）</button>
+      <span class="muted" id="copied-dmit-speed-statically" hidden>已复制，去本地电脑的终端粘贴回车。</span>
+    </div>
   </div>
 
   <div class="layout">
@@ -557,7 +632,12 @@
           <span class="muted" id="copied-relay" hidden>已复制，去本地电脑的终端粘贴回车，按提示输 SSH 密码。</span>
         </div>
         <p class="hint">在本地电脑粘贴运行（Windows 用 PowerShell，不要用 cmd），命令会 SSH 登录入口机部署。
-          入口机上下载部署脚本先走 edge.weibreeze.com，失败自动换 jsDelivr / raw / statically 三个镜像。</p>
+          入口机上只从 edge.weibreeze.com 下载部署脚本，所以命令短；
+          主地址不通时，把命令里的下载地址换成镜像再跑：
+          jsDelivr <code>https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/relay.sh</code>、
+          GitHub raw <code>https://raw.githubusercontent.com/XWF8188/edge-forge/main/scripts/relay.sh</code>、
+          statically <code>https://cdn.statically.io/gh/XWF8188/edge-forge/main/scripts/relay.sh</code>
+          （卸载命令同理）。</p>
       </div>
       <div class="card">
         <h3>卸载（中转 + 反代全部）</h3>
@@ -632,9 +712,9 @@
 <script>
 "use strict";
 /* === generator-logic-start（纯函数，可被 node 抽取/require 测试，无 DOM 依赖）=== */
-/* 脚本下载：主地址 edge.weibreeze.com（docs/ 下放脚本副本，Pages 直接供原文），
-   失败依次换 jsDelivr / GitHub raw / statically 三个镜像自动兜底
-   （部分网络会重置连接）。镜像都是 GitHub 仓库文件的 CDN，内容一致。 */
+/* 脚本下载：主命令只用主地址 edge.weibreeze.com（docs/ 下放脚本副本，
+   Pages 直接供原文），命令短；jsDelivr / GitHub raw / statically 三个镜像
+   作页面下方备选命令，主地址不通时手动换。镜像内容与主地址一致。 */
 var CF_PY_URLS = [
   "https://edge.weibreeze.com/cf-best.py",
   "https://cdn.jsdelivr.net/gh/XWF8188/edge-forge@main/scripts/cf-best.py",
@@ -741,65 +821,24 @@ function cfDefaultArgs(opts, win) {
   return out;
 }
 
-/* Mac / Linux 下载 cf-best.py：只用 python3 内置 urllib 顺序试主地址加三镜像，
-   不依赖系统有没有 curl。下载先写 .new、校验像脚本再原子替换，
-   三个镜像都失败时以非零状态退出，后面的 && 不执行，绝不误跑旧脚本。
-   外层 shell 单引号包住 -c 参数；Python 代码经 exec 的双引号字符串传，
-   代码内的双引号统一转义成 \"，换行写成 \n，整条命令保持一行可粘贴。
-   注意 a-Shell 手机版不用这条：实测 urllib 三镜像在手机上全超时，
-   而单条 curl 能下，所以手机版走 buildPhoneCommand 的单 curl。 */
-function cfPythonDownloadCommand() {
-  var lines = [
-    "import os,sys,urllib.request",
-    "urls=[" + CF_PY_URLS.map(function (url) {
-      return JSON.stringify(url);
-    }).join(",") + "]",
-    "for u in urls:",
-    " try:",
-    '  req=urllib.request.Request(u,headers={"User-Agent":"edge-forge-downloader/0.1.7"})',
-    "  d=urllib.request.urlopen(req,timeout=10).read()",
-    '  if b"__version__" not in d: raise ValueError("unexpected content")',
-    '  f=open("cf-best.py.new","wb"); f.write(d); f.close()',
-    '  os.replace("cf-best.py.new","cf-best.py")',
-    '  print("downloaded:",u)',
-    "  break",
-    " except Exception as e:",
-    '  print("download failed:",u,e)',
-    "else:",
-    ' try: os.remove("cf-best.py.new")',
-    " except OSError: pass",
-    ' sys.exit("script download failed: all mirrors unreachable; old script not run")'
-  ];
-  var code = lines.join("\\n").replace(/"/g, '\\"');
-  return "python3 -c 'exec(\"" + code + "\")'";
+/* 下载 cf-best.py 并运行 runCmd：只用一个下载地址（默认主地址
+   edge.weibreeze.com，opts.mirror 选备选镜像），命令短。
+   Windows（PowerShell 5.1 没有 &&）：curl.exe 下载后用 ; 接运行段；
+   下载失败时先别继续跑、换备选命令重试，避免误跑旧版脚本。
+   Mac / Linux：curl 下载成功才 && 运行，下载失败自动停下。 */
+function cfDownloadAndRun(win, runCmd, mirror) {
+  var url = CF_PHONE_MIRRORS[cfTrim(mirror).toLowerCase()] || CF_PY_URLS[0];
+  if (win) return "curl.exe -fsSL " + url + " -o cf-best.py; " + runCmd;
+  return "curl -fsSL " + url + " -o cf-best.py && " + runCmd;
 }
 
-/* 下载 cf-best.py 并运行 runCmd，主地址 edge.weibreeze.com 失败依次换三镜像。
-   Windows（PowerShell 5.1）：curl.exe + $LASTEXITCODE 判断串联；
-   四个都失败就报错停下，绝不误跑目录里残留的旧版脚本。
-   Mac / Linux：python3 urllib 下载（见上），成功才 && 运行。 */
-function cfDownloadAndRun(win, runCmd) {
-  if (win) {
-    var tries = CF_PY_URLS.map(function (url, i) {
-      var one = "curl.exe -fsSL --connect-timeout 10 " + url + " -o cf-best.py";
-      return i === 0 ? one : "if ($LASTEXITCODE -ne 0) { " + one + " }";
-    });
-    return tries.join("; ")
-      + "; if ($LASTEXITCODE -eq 0) { " + runCmd + " }"
-      + " else { Write-Host '脚本下载失败：主地址和三个镜像都连不上，检查网络后重试（旧版脚本未运行）' }";
-  }
-  return cfPythonDownloadCommand() + " && " + runCmd;
-}
-
-/* 中转部署远程命令：服务器上下载 relay.sh 同样主地址加三镜像兜底。
-   先下到临时文件、成功才执行（直接管道时下载失败会喂给 sh 空输入、
-   静默假成功）；退出码透传，临时文件用完删除。 */
+/* 中转部署远程命令：入口机上只从 edge.weibreeze.com 下载 relay.sh，
+   主地址不通时把地址换成镜像（页面有说明）。先下到临时文件、成功才执行
+   （直接管道时下载失败会喂给 sh 空输入、静默假成功）；
+   退出码透传，临时文件用完删除。 */
 function cfRelayRemote(env) {
-  var dl = CF_SH_URLS.map(function (url) {
-    return "curl -fsSL --connect-timeout 10 " + url + ' -o "$t"';
-  }).join(" || ");
-  return 't=$(mktemp); (' + dl + ') && env ' + env + ' sh "$t"; '
-    + 'r=$?; rm -f "$t"; exit $r';
+  return 't=$(mktemp); curl -fsSL ' + CF_SH_URLS[0] + ' -o "$t" && env ' + env
+    + ' sh "$t"; r=$?; rm -f "$t"; exit $r';
 }
 
 /* 模块一：CF 多地区优选命令。域名为空返回 ""，由页面显示提示。 */
@@ -812,7 +851,7 @@ function buildCfCommand(opts) {
      别名（必须写 curl.exe），python3 往往不存在（用 py 启动器） */
   var run = (win ? "py" : "python3") + " cf-best.py --domain " + cfQuoteFor(win, domain)
     + cfDefaultArgs(opts, win);
-  return cfDownloadAndRun(win, run);
+  return cfDownloadAndRun(win, run, opts.mirror);
 }
 
 /* 模块二①：DMIT 机房测速命令 */
@@ -821,7 +860,7 @@ function buildDmitSpeedCommand(opts) {
   var win = cfIsWindows(opts);
   var isp = cfIsp(opts.isp);
   return cfDownloadAndRun(win, (win ? "py" : "python3") + " cf-best.py --dmit"
-    + (isp === "telecom" ? "" : " --isp " + cfQuoteFor(win, isp)));
+    + (isp === "telecom" ? "" : " --isp " + cfQuoteFor(win, isp)), opts.mirror);
 }
 
 /* ssh 目标：安全字符（IP / 主机名）直接写，其余单引号包裹，防注入 */
@@ -970,8 +1009,8 @@ var CF_PHONE_MIRRORS = {
 /* 手机脚本版命令：与模块一同参数，加 --phone。域名为空返回 ""。
    platform "ashell"：两行格式，第一行单条 curl（opts.mirror 选地址，
    默认 edge）下载，第二行 python3 运行，整段一起粘贴、逐行执行，
-   不用 &&（a-Shell mini 不解析）；"windows"：curl.exe 串联兜底；
-   其余（Mac/Linux）：python3 urllib 主地址加三镜像下载。 */
+   不用 &&（a-Shell mini 不解析）；"windows" / Mac / Linux：单地址短命令，
+   opts.mirror 选备选镜像。 */
 function buildPhoneCommand(opts) {
   opts = opts || {};
   var domain = cfTrim(opts.domain);
@@ -984,7 +1023,7 @@ function buildPhoneCommand(opts) {
       || CF_PHONE_MIRRORS.edge;
     return "curl -fsSL --connect-timeout 10 " + url + " -o cf-best.py\n" + run;
   }
-  return cfDownloadAndRun(win, run);
+  return cfDownloadAndRun(win, run, opts.mirror);
 }
 
 
@@ -1011,8 +1050,7 @@ var CFForge = {
   PHONE_REGION_UNKNOWN: CF_PHONE_REGION_UNKNOWN,
   clampInt: cfClampInt,
   buildPhoneCommand: buildPhoneCommand,
-  PHONE_MIRRORS: CF_PHONE_MIRRORS,
-  pythonDownloadCommand: cfPythonDownloadCommand
+  PHONE_MIRRORS: CF_PHONE_MIRRORS
 };
 if (typeof window !== "undefined") window.CFForge = CFForge;
 if (typeof module !== "undefined" && module.exports) module.exports = CFForge;
@@ -1057,6 +1095,25 @@ if (typeof document !== "undefined") {
       $("copy-cf-win").disabled = !cmdWin;
       $("copied-cf").hidden = true;
       $("copied-cf-win").hidden = true;
+      /* 电脑版备选命令：主地址不通时手动换镜像，各一条完整短命令 */
+      ["jsdelivr", "raw", "statically"].forEach(function (mirror) {
+        var alt = "", altWin = "";
+        if (cmd) {
+          var altOpts = {
+            domain: val("cf-domain"), isp: val("cf-isp"),
+            regions: regions, keep: val("cf-keep"), ports: ports, mirror: mirror
+          };
+          alt = CFForge.buildCfCommand(altOpts);
+          altOpts.platform = "windows";
+          altWin = CFForge.buildCfCommand(altOpts);
+        }
+        $("cf-cmd-" + mirror).textContent = alt || placeholder;
+        $("cf-cmd-win-" + mirror).textContent = altWin || placeholder;
+        $("copy-cf-" + mirror).disabled = !alt;
+        $("copy-cf-win-" + mirror).disabled = !altWin;
+        $("copied-cf-" + mirror).hidden = true;
+        $("copied-cf-win-" + mirror).hidden = true;
+      });
       /* 手机脚本版命令与模块一共用表单参数 */
       var phoneOpts = {
         domain: val("cf-domain"), isp: val("cf-isp"),
@@ -1100,6 +1157,14 @@ if (typeof document !== "undefined") {
       $("dmit-isp-label").textContent = sel.options[sel.selectedIndex].text;
       $("copied-dmit-speed").hidden = true;
       $("copied-dmit-speed-win").hidden = true;
+      ["jsdelivr", "raw", "statically"].forEach(function (mirror) {
+        $("dmit-speed-cmd-" + mirror).textContent =
+          CFForge.buildDmitSpeedCommand({ isp: val("cf-isp"), mirror: mirror });
+        $("dmit-speed-cmd-win-" + mirror).textContent =
+          CFForge.buildDmitSpeedCommand({ isp: val("cf-isp"), platform: "windows", mirror: mirror });
+        $("copied-dmit-speed-" + mirror).hidden = true;
+        $("copied-dmit-speed-win-" + mirror).hidden = true;
+      });
     }
 
     function renderRelay() {
@@ -1176,6 +1241,12 @@ if (typeof document !== "undefined") {
     }
     bindCopy("copy-cf", "cf-cmd", "copied-cf");
     bindCopy("copy-cf-win", "cf-cmd-win", "copied-cf-win");
+    ["jsdelivr", "raw", "statically"].forEach(function (mirror) {
+      bindCopy("copy-cf-" + mirror, "cf-cmd-" + mirror, "copied-cf-" + mirror);
+      bindCopy("copy-cf-win-" + mirror, "cf-cmd-win-" + mirror, "copied-cf-win-" + mirror);
+      bindCopy("copy-dmit-speed-" + mirror, "dmit-speed-cmd-" + mirror, "copied-dmit-speed-" + mirror);
+      bindCopy("copy-dmit-speed-win-" + mirror, "dmit-speed-cmd-win-" + mirror, "copied-dmit-speed-win-" + mirror);
+    });
     bindCopy("copy-phone-cmd", "phone-cmd", "copied-phone-cmd");
     bindCopy("copy-phone-cmd-jsdelivr", "phone-cmd-jsdelivr", "copied-phone-cmd-jsdelivr");
     bindCopy("copy-phone-cmd-raw", "phone-cmd-raw", "copied-phone-cmd-raw");
